@@ -1,4 +1,4 @@
-.PHONY: dev dev-backend dev-frontend test lint check
+.PHONY: dev dev-backend dev-frontend test lint check docker
 
 # -j2 runs both at once, and Ctrl+C stops both.
 dev: frontend/node_modules
@@ -22,6 +22,9 @@ lint: frontend/node_modules
 check: lint test
 	cd backend && go build ./...
 	cd frontend && npm run build
+
+docker:
+	docker build -t calculator-react-go .
 
 # npm does not always update the folder's own timestamp, so touch it.
 frontend/node_modules: frontend/package.json frontend/package-lock.json

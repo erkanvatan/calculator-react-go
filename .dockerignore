@@ -1,0 +1,8 @@
+# Let in only what the build needs, so private files never reach an image layer.
+*
+!backend
+!frontend
+**/node_modules
+**/dist
+**/.impeccable
+**/.env*

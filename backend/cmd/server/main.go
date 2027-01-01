@@ -1,4 +1,5 @@
-// Command server runs the calculator API.
+// Command server runs the calculator API and, if STATIC_DIR is set, serves the
+// built frontend.
 package main
 
 import (
@@ -27,10 +28,11 @@ func run() error {
 	defer stop()
 
 	server := &http.Server{
-		Addr:         ":" + cmp.Or(os.Getenv("PORT"), "8080"),
-		Handler:      api.NewHandler(),
-		ReadTimeout:  5 * time.Second,
-		WriteTimeout: 10 * time.Second,
+		Addr:        ":" + cmp.Or(os.Getenv("PORT"), "8080"),
+		Handler:     newHandler(os.Getenv("STATIC_DIR")),
+		ReadTimeout: 5 * time.Second,
+		// Long enough to send the frontend's script over a slow phone connection.
+		WriteTimeout: 60 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
 
@@ -52,4 +54,25 @@ func run() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	return server.Shutdown(shutdownCtx)
+}
+
+// newHandler serves the API, and the files in staticDir unless it is empty.
+func newHandler(staticDir string) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/api/", api.NewHandler())
+	if staticDir != "" {
+		files := http.FileServer(http.Dir(staticDir))
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			// Without this, a browser may keep an old index.html after an update,
+			// which asks for scripts that no longer exist.
+			w.Header().Set("Cache-Control", "no-cache")
+			// The file server only compares dates. After a rollback index.html is
+			// older than the browser's copy, and would wrongly count as unchanged.
+			if r.URL.Path == "/" {
+				r.Header.Del("If-Modified-Since")
+			}
+			files.ServeHTTP(w, r)
+		})
+	}
+	return mux
 }

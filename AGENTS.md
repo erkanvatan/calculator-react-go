@@ -178,6 +178,8 @@ From loosest to tightest:
 
 - Dev: Go on `:8080`, and Vite proxies `/api` to it. No CORS setup.
 - Production: one container on `:8080`. Go serves the API and the built frontend. It runs as a non-root user.
+- Browsers check for a new version of every page file, and always get `index.html` itself again. So an update or a
+  rollback never mixes old and new files.
 - Config: `PORT` (default `8080`) and `STATIC_DIR` (unset means API only).
 - The server sets timeouts and shuts down cleanly on SIGTERM.
 

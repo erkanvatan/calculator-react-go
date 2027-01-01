@@ -93,7 +93,7 @@ and it is merged to `main`.
   - A typed `c` stops a slow calculation, as the loading text says. The `1` in the answer has no foot, like all others.
   - Done when: both work in a real browser, and long answers still fit from 1440px down to 320px.
 
-- [ ] **7. Docker.** `feat/docker`
+- [x] **7. Docker.** `feat/docker`
   - Go serves the built frontend from `STATIC_DIR`. Multi-stage `Dockerfile`, `.dockerignore`, `make docker`.
   - Tests: the page and the API are both served, and an unknown `/api/` path still returns JSON.
   - Done when: one `docker run` gives a working calculator on `:8080`, as a non-root user.
