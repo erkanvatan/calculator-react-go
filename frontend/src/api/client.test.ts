@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { ApiError, callOperation } from './client.ts'
+import { ApiError, callOperation, MathError } from './client.ts'
 
 const fetchMock = vi.fn<typeof fetch>()
 const neverCancel = new AbortController().signal
@@ -63,7 +63,7 @@ describe('callOperation', () => {
     )
 
     await expect(callOperation('divide', { a: 1, b: 0 }, neverCancel)).rejects.toThrow(
-      new ApiError('Cannot divide by zero'),
+      new MathError('Cannot divide by zero'),
     )
   })
 

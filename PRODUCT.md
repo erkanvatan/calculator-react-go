@@ -29,8 +29,7 @@ One screen. People type on a keyboard or press the keys on screen, often both in
 
 ## Capabilities and Constraints
 
-- Works today: add, subtract, multiply, divide, brackets, negative numbers.
-- Planned, not built: power, square root, percentage. The layout must have room for their keys.
+- Works today: add, subtract, multiply, divide, power, square root, percentage, brackets, negative numbers, undo.
 - Out of scope: history, memory keys, accounts, scientific functions beyond the list above.
 - An expression has at most 100 characters. An answer has at most 12 significant digits, or all its whole
   digits if there are more.

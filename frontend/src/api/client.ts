@@ -1,3 +1,4 @@
+import type { Range } from '../expression/errors.ts'
 import type { BinaryOperation, UnaryOperation } from '../expression/parse.ts'
 
 const TIMEOUT_MS = 5000
@@ -6,6 +7,16 @@ const TIMEOUT_MS = 5000
 export class ApiError extends Error {
   override name = 'ApiError'
 }
+
+/** The API works, but these numbers have no answer. */
+export class MathError extends ApiError {
+  override name = 'MathError'
+  /** The part of the expression to fix. The client only sees numbers, so its caller fills this in. */
+  range?: Range
+}
+
+/** What the API sends when the request is fine and the math is not. */
+const UNPROCESSABLE = 422
 
 /** Nothing here is certain: a proxy or another server may have sent the reply. */
 type Reply = { result?: unknown; error?: { message?: unknown } | null } | null
@@ -17,16 +28,15 @@ export async function callOperation(
   cancel: AbortSignal,
 ): Promise<number> {
   const timeout = AbortSignal.timeout(TIMEOUT_MS)
-  let ok: boolean
+  let response: Response
   let reply: Reply
   try {
-    const response = await fetch(`/api/v1/${operation}`, {
+    response = await fetch(`/api/v1/${operation}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(operands),
       signal: AbortSignal.any([cancel, timeout]),
     })
-    ok = response.ok
     reply = await response.json()
   } catch (error) {
     cancel.throwIfAborted()
@@ -43,11 +53,12 @@ export async function callOperation(
     })
   }
 
-  if (ok && typeof reply?.result === 'number') {
+  if (response.ok && typeof reply?.result === 'number') {
     return reply.result
   }
-  if (!ok && typeof reply?.error?.message === 'string') {
-    throw new ApiError(reply.error.message)
+  if (!response.ok && typeof reply?.error?.message === 'string') {
+    const { message } = reply.error
+    throw response.status === UNPROCESSABLE ? new MathError(message) : new ApiError(message)
   }
   throw unexpectedReply(reply)
 }

@@ -157,6 +157,7 @@ func TestMathErrors(t *testing.T) {
 		{"zero to a negative power", "/api/v1/power", `{"a":0,"b":-1}`, "division_by_zero"},
 		{"power with no real answer", "/api/v1/power", `{"a":-8,"b":0.5}`, "undefined_result"},
 		{"power overflow", "/api/v1/power", `{"a":10,"b":400}`, "result_out_of_range"},
+		{"power underflow", "/api/v1/power", `{"a":10,"b":-400}`, "result_too_small"},
 		{"root of a negative", "/api/v1/sqrt", `{"a":-1}`, "negative_square_root"},
 	}
 	for _, tt := range tests {

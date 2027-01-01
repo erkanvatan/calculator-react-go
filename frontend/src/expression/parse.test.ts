@@ -1,16 +1,34 @@
 import { describe, expect, test } from 'vitest'
-import { ExpressionError } from './errors.ts'
-import { parse, type BinaryOperation, type Expression, type UnaryOperation } from './parse.ts'
+import { parse as parseSymbols, type BinaryOperation, type Expression, type UnaryOperation } from './parse.ts'
+import { toKeySymbols } from './symbols.ts'
 
-const num = (value: number): Expression => ({ kind: 'number', value })
+/** What parse gives, without the ranges. Those have their own tests. */
+type Tree = { kind: Expression['kind'] }
 
-const unary =
-  (operation: UnaryOperation) =>
-  (operand: Expression): Expression => ({ kind: 'unary', operation, operand })
+const num = (value: number) => ({ kind: 'number' as const, value })
 
-const binary =
-  (operation: BinaryOperation) =>
-  (left: Expression, right: Expression): Expression => ({ kind: 'binary', operation, left, right })
+const unary = (operation: UnaryOperation) => (operand: Tree) => ({
+  kind: 'unary' as const,
+  operation,
+  operand,
+})
+
+const binary = (operation: BinaryOperation) => (left: Tree, right: Tree) => ({
+  kind: 'binary' as const,
+  operation,
+  left,
+  right,
+})
+
+const percentChange = (operation: BinaryOperation) => (left: Tree, right: Tree) => ({
+  kind: 'percentChange' as const,
+  operation,
+  left,
+  right,
+})
+
+/** Lets the tests use what people type. */
+const parse = (typed: string) => parseSymbols(toKeySymbols(typed))
 
 const add = binary('add')
 const subtract = binary('subtract')
@@ -19,9 +37,11 @@ const divide = binary('divide')
 const power = binary('power')
 const sqrt = unary('sqrt')
 const percentage = unary('percentage')
+const addPercent = percentChange('add')
+const subtractPercent = percentChange('subtract')
 
 describe('parse', () => {
-  test.each<[string, Expression]>([
+  test.each<[string, Tree]>([
     // Numbers
     ['42', num(42)],
     ['.5', num(0.5)],
@@ -41,6 +61,9 @@ describe('parse', () => {
     ['50%', percentage(num(50))],
     ['sqrt(9)', sqrt(num(9))],
     ['sqrt ( 9 )', sqrt(num(9))],
+    ['√(9)', sqrt(num(9))],
+    ['SQRT(9)', sqrt(num(9))],
+    ['sQrT(9)', sqrt(num(9))],
 
     // Order
     ['2 + 3 * 4', add(num(2), multiply(num(3), num(4)))],
@@ -53,7 +76,6 @@ describe('parse', () => {
     ['2 * 3 ^ 4', multiply(num(2), power(num(3), num(4)))],
     ['2 ^ 3 ^ 2', power(num(2), power(num(3), num(2)))],
     ['(2 ^ 3) ^ 2', power(power(num(2), num(3)), num(2))],
-    ['200 + 10%', add(num(200), percentage(num(10)))],
     ['4 ^ 50%', power(num(4), percentage(num(50)))],
     ['50% ^ 2', power(percentage(num(50)), num(2))],
     ['50%%', percentage(percentage(num(50)))],
@@ -62,6 +84,26 @@ describe('parse', () => {
     ['sqrt(9) ^ 2', power(sqrt(num(9)), num(2))],
     ['sqrt(9)%', percentage(sqrt(num(9)))],
     ['sqrt(sqrt(16))', sqrt(sqrt(num(16)))],
+
+    // A percent after + or - is a percent of what comes before
+    ['200 + 10%', addPercent(num(200), num(10))],
+    ['200 - 10%', subtractPercent(num(200), num(10))],
+    ['100 + 20 + 10%', addPercent(add(num(100), num(20)), num(10))],
+    ['100 + 10% + 10%', addPercent(addPercent(num(100), num(10)), num(10))],
+    ['2 * 3 + 10%', addPercent(multiply(num(2), num(3)), num(10))],
+    ['-200 + 10%', addPercent(num(-200), num(10))],
+    ['200 + (2 + 3)%', addPercent(num(200), add(num(2), num(3)))],
+    ['200 + 50%%', addPercent(num(200), percentage(num(50)))],
+    ['200 + -10%', addPercent(num(200), subtract(num(0), num(10)))],
+    ['(200 + 10%) * 2', multiply(addPercent(num(200), num(10)), num(2))],
+
+    // Anywhere else it divides by 100
+    ['10% + 200', add(percentage(num(10)), num(200))],
+    ['200 * 10%', multiply(num(200), percentage(num(10)))],
+    ['200 + 2 * 10%', add(num(200), multiply(num(2), percentage(num(10))))],
+    ['200 + 10% * 2', add(num(200), multiply(percentage(num(10)), num(2)))],
+    ['200 + 4 ^ 50%', add(num(200), power(num(4), percentage(num(50))))],
+    ['200 + (10%)', add(num(200), percentage(num(10)))],
 
     // Minus before a plain number
     ['-2', num(-2)],
@@ -83,41 +125,41 @@ describe('parse', () => {
     ['-50%', subtract(num(0), percentage(num(50)))],
     ['-sqrt(9)', subtract(num(0), sqrt(num(9)))],
   ])('parses %s', (text, want) => {
-    expect(parse(text)).toEqual(want)
+    expect(parse(text)).toMatchObject(want)
   })
 
   test.each([
     ['', 'Enter an expression'],
     ['   ', 'Enter an expression'],
-    ['2 $ 3', 'Unexpected character "$"'],
-    ['1.2.3', '"1.2.3" is not a valid number'],
+    ['2 $ 3', 'Remove "$"'],
+    ['1.2.3', 'Leave only one dot in "1.2.3"'],
     ['2 +', 'Add a number after "+"'],
     ['-', 'Add a number after "−"'],
     ['(', 'Add a number after "("'],
-    ['(2 + 3', 'Missing closing bracket'],
-    ['((2)', 'Missing closing bracket'],
-    ['2 + 3)', 'Missing opening bracket'],
-    ['2(3)', 'Missing operator before "("'],
-    ['(2)(3)', 'Missing operator before "("'],
-    ['2 3', 'Missing operator before "3"'],
-    ['(2 3)', 'Missing operator before "3"'],
+    ['(2 + 3', 'Add ")" at the end'],
+    ['((2)', 'Add ")" at the end'],
+    ['2 + 3)', 'Remove ")" or add "(" before it'],
+    ['2(3)', 'Add an operator before "("'],
+    ['(2)(3)', 'Add an operator before "("'],
+    ['2 3', 'Add an operator before "3"'],
+    ['(2 3)', 'Add an operator before "3"'],
     ['2 * / 3', 'Add a number between "×" and "÷"'],
     ['(2 + )', 'Add a number between "+" and ")"'],
     ['()', 'Add a number inside the brackets'],
-    [')', 'Missing opening bracket'],
+    [')', 'Remove ")" or add "(" before it'],
     ['+5', 'Add a number before "+"'],
     ['2 ^', 'Add a number after "^"'],
     ['^ 2', 'Add a number before "^"'],
     ['2 ^ * 3', 'Add a number between "^" and "×"'],
     ['%', 'Add a number before "%"'],
     ['2 + %', 'Add a number between "+" and "%"'],
-    ['5 % 3', 'Missing operator before "3"'],
-    ['sqrt', 'Missing opening bracket'],
-    ['sqrt 9', 'Missing opening bracket'],
+    ['5 % 3', 'Add an operator before "3"'],
+    ['sqrt', 'Add "(" after "√"'],
+    ['sqrt 9', 'Add "(" after "√"'],
     ['sqrt()', 'Add a number inside the brackets'],
-    ['sqrt(9', 'Missing closing bracket'],
-    ['sqrt(9 9)', 'Missing operator before "9"'],
-    ['2sqrt(9)', 'Missing operator before "sqrt"'],
+    ['sqrt(9', 'Add ")" at the end'],
+    ['sqrt(9 9)', 'Add an operator before "9"'],
+    ['2sqrt(9)', 'Add an operator before "√"'],
   ])('rejects "%s"', (text, message) => {
     expect(() => parse(text)).toThrow(
       expect.objectContaining({ name: 'ExpressionError', message }),
@@ -134,15 +176,42 @@ describe('parse', () => {
     ['2(3)', { start: 1, end: 1 }],
     ['2 +', { start: 3, end: 3 }],
     ['(2', { start: 2, end: 2 }],
-    ['1+sqrt 9', { start: 6, end: 6 }],
+    ['1+√ 9', { start: 3, end: 3 }],
   ])('says where the problem in %s is', (text, range) => {
     expect(() => parse(text)).toThrow(expect.objectContaining({ range }))
   })
 
   test('accepts 100 characters and rejects 101', () => {
-    expect(parse('1'.padStart(100))).toEqual(num(1))
-    expect(() => parse('1'.padStart(101))).toThrow(
-      new ExpressionError('Expression is too long (100 characters at most)'),
+    expect(parse('1'.padStart(100))).toMatchObject(num(1))
+    expect(() => parse('1'.padStart(101))).toThrow('Remove 1 character (100 at most)')
+  })
+
+  test('says how much is too much, and where it starts', () => {
+    expect(() => parse('1'.repeat(111))).toThrow(
+      expect.objectContaining({
+        message: 'Remove 11 characters (100 at most)',
+        range: { start: 100, end: 111 },
+      }),
     )
+  })
+
+  test('counts √ as one character', () => {
+    expect(() => parse(`${'1+'.repeat(48)}sqrt(9)`)).not.toThrow()
+  })
+
+  test.each([
+    ['(3 − 3) + 1', '(3 − 3)'],
+    ['2 ÷ 0 + 1', '2 ÷ 0'],
+    ['√(9) + 1', '√(9)'],
+    ['2 × 3 ^ 4 + 1', '2 × 3 ^ 4'],
+    ['5 + 50% + 1', '5 + 50%'],
+    ['−2 + 1', '−2'],
+    ['−(2) + 1', '−(2)'],
+  ])('knows where the first part of %s is', (text, want) => {
+    const tree = parse(text)
+
+    expect(tree.range).toEqual({ start: 0, end: text.length })
+    const { start, end } = (tree as Extract<Expression, { kind: 'binary' }>).left.range
+    expect(text.slice(start, end)).toBe(want)
   })
 })

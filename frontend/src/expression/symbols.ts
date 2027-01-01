@@ -1,7 +1,8 @@
-/** Swaps typed and pasted symbols for the ones on the keys. Never changes the length, so positions stay right. */
+/** Swaps typed and pasted symbols for the ones on the keys. */
 export function toKeySymbols(text: string): string {
   return text
-    .replace(/[*xX]/g, '×')
+    .replace(/sqrt/gi, '√')
+    .replace(/[*x]/gi, '×')
     .replaceAll('/', '÷')
     .replace(/[-–]/g, '−')
 }

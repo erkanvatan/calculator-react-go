@@ -72,6 +72,7 @@ Success is `200` with `{"result":5}`. Every error under `/api/` is JSON too:
 | 422    | `negative_square_root`| square root of a negative number                                         |
 | 422    | `undefined_result`    | no real answer, such as `(-8) ^ 0.5`                                     |
 | 422    | `result_out_of_range` | the answer overflows a float64                                           |
+| 422    | `result_too_small`    | the answer is not zero, but a float64 would make it zero                 |
 | 500    | `internal_error`      | a bug in the server                                                      |
 
 - A bad field is missing, null, unknown, not a number, or too big for a float64. Never read a missing field as `0`.
@@ -87,7 +88,7 @@ From loosest to tightest:
 3. unary `-`
 4. `^`, right to left
 5. `%` after a value
-6. numbers, `( )`, `sqrt( )`
+6. numbers, `( )`, `√( )`
 
 | Input        | Answer  | Why                                    |
 | ------------ | ------- | -------------------------------------- |
@@ -96,13 +97,19 @@ From loosest to tightest:
 | `-2 ^ 2`     | `-4`    | power before minus                     |
 | `2 ^ 3 ^ 2`  | `512`   | right to left                          |
 | `2 ^ -1`     | `0.5`   | an exponent may be negative            |
-| `200 + 10%`  | `200.1` | `%` only divides by 100                |
+| `200 + 10%`  | `220`   | after `+` or `-`, a percent of what comes before |
+| `100 + 20 + 10%` | `132` | what comes before is `120`           |
+| `200 * 10%`  | `20`    | anywhere else, `%` divides by 100      |
 
 - Numbers use digits and one optional dot. `.5` and `5.` are fine. No `1e5`, no commas.
+- `%` after `+` or `-` takes a percent of everything to its left in the same brackets. This is only for a plain
+  percent: `200 + 2 * 10%` is `200.2`, and brackets keep it apart, so `200 + (10%)` is `200.1`.
+  `a + b%` calls `/multiply` for `a * b`, `/percentage` for that, then `/add`. It works out `a` once.
+- `sqrt` works in any mix of capitals, and turns into `√`. The bracket after it is required.
 - `2(3)` is a syntax error. There is no hidden multiply.
 - Minus before a plain number makes a negative number. Minus before anything else calls `/subtract` with `a` = 0.
   In `-2 ^ 2` and `-50%`, the minus applies to the whole `2 ^ 2` or `50%`, so both call `/subtract`.
-- Max length is 100 characters. This also limits the number of calls.
+- Max length is 100 characters, and `√` counts as one. This also limits the number of calls.
 - Check the whole expression before the first call. A syntax error makes no calls.
 
 ## Frontend behavior
@@ -113,21 +120,26 @@ From loosest to tightest:
   Escape and `C` still work: they stop the calls and keep the expression.
 - Changing the expression removes the old answer or error.
 - Typing right after an answer works like other calculators. An operator, `^` or `%` carries on from the answer. A
-  number, `(` or `sqrt` starts again. An answer below zero goes in brackets before `^` or `%`, so `−3` and then `^2`
+  number, `(` or `√` starts again. An answer below zero goes in brackets before `^` or `%`, so `−3` and then `^2`
   gives `9`. If the screen cannot show the whole answer, the old expression goes in brackets, so no digits are lost.
   A moved cursor or Backspace edits the old expression.
 - Each call times out after 5 seconds.
 - Show the backend's `message` for API errors. Show a plain message when the server is down or the reply is not JSON.
 - Keep the expression on screen after an error, so the user can fix it. A syntax error selects a wrong character,
-  or puts the cursor where something is missing.
+  or puts the cursor where something is missing. A math error selects the number after the operator that failed, such
+  as the `0` in `1 ÷ 0`. Text past the length limit is selected too.
 - Submitting an empty expression does nothing.
 - Round only the final answer, to 12 significant digits, only for display. Never round away whole digits.
   Past 2^53 a float64 is not exact, so show a power of ten, like `1.21932097668 × 10^16`.
-- Buttons and keyboard both work. Enter and `=` submit. Escape clears, and Ctrl+Z right after that brings the text back.
-- The root key types `sqrt(`. The backspace key on screen removes all of that at once.
+  A rounded answer gets a `≈` in front, but not for float noise: `0.1 + 0.2` is plain `0.3`. Copied text has no `≈`.
+- Buttons and keyboard both work. Enter and `=` submit. Escape clears.
+- The app keeps its own undo, because the browser cannot undo what a script types. The undo key and Ctrl+Z take back
+  one change at a time, also a clear. Ctrl+Shift+Z and Ctrl+Y do it again. Undo brings back text, not answers.
+- The root key types `√(`. One Backspace removes both, on screen and on the keyboard.
+- Holding the backspace key on screen repeats it.
 - Typing works wherever the focus is on the page.
-- Typed and pasted symbols show like the keys: `*` and `x` as `×`, `/` as `÷`, `-` as `−`, `²` as `^2`. A pasted
-  `=` at the end is dropped.
+- Typed and pasted symbols show like the keys: `*` and `x` as `×`, `/` as `÷`, `-` as `−`, `²` as `^2`,
+  `sqrt` as `√`. A pasted `=` at the end is dropped, and pasted lines become one line.
 - The input has a label. Results and errors are announced to screen readers.
 - Usable at 320px wide, with touch targets of at least 44px. The input does not open the phone keyboard.
 

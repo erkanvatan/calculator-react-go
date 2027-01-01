@@ -16,7 +16,7 @@ describe('tokenize', () => {
     expect(tokenize('  ')).toEqual([])
   })
 
-  test.each(['+', '−', '×', '÷', '^', '%', '(', ')', 'sqrt'])('accepts %s', (text) => {
+  test.each(['+', '−', '×', '÷', '^', '%', '(', ')', '√'])('accepts %s', (text) => {
     expect(tokenize(text)).toEqual([{ kind: 'symbol', text, start: 0 }])
   })
 
@@ -31,14 +31,14 @@ describe('tokenize', () => {
   })
 
   test.each([
-    ['2 $ 3', 'Unexpected character "$"'],
-    ['1e5', 'Unexpected character "e"'],
-    ['sqr(4)', 'Unexpected character "s"'],
-    ['1,000', 'Leave out the commas'],
-    ['2 + 😀', 'Unexpected character "😀"'],
-    ['1.2.3', '"1.2.3" is not a valid number'],
-    ['1..2', '"1..2" is not a valid number'],
-    ['.', '"." is not a valid number'],
+    ['2 $ 3', 'Remove "$"'],
+    ['1e5', 'Remove "e"'],
+    ['sqr(4)', 'Remove "s"'],
+    ['1,000', 'Use a dot for decimals, and no commas in thousands'],
+    ['2 + 😀', 'Remove "😀"'],
+    ['1.2.3', 'Leave only one dot in "1.2.3"'],
+    ['1..2', 'Leave only one dot in "1..2"'],
+    ['.', 'Add a digit to "."'],
   ])('rejects %s', (text, message) => {
     expect(() => tokenize(text)).toThrow(
       expect.objectContaining({ name: 'ExpressionError', message }),

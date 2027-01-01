@@ -1,15 +1,18 @@
-import { ExpressionError, type Range } from './errors.ts'
-import { toKeySymbols } from './symbols.ts'
+import { cursorAt, ExpressionError, type Range } from './errors.ts'
 import { tokenize, type Token } from './tokenize.ts'
 
 // Both are named after the API endpoints.
 export type BinaryOperation = 'add' | 'subtract' | 'multiply' | 'divide' | 'power'
 export type UnaryOperation = 'sqrt' | 'percentage'
 
-export type Expression =
+/** The range is where it is in the text, to show where the math fails. */
+export type Expression = { range: Range } & (
   | { kind: 'number'; value: number }
   | { kind: 'unary'; operation: UnaryOperation; operand: Expression }
   | { kind: 'binary'; operation: BinaryOperation; left: Expression; right: Expression }
+  // Its own kind, because it uses the left side twice, and that must not mean solving it twice.
+  | { kind: 'percentChange'; operation: BinaryOperation; left: Expression; right: Expression }
+)
 
 const MAX_LENGTH = 100
 
@@ -24,20 +27,30 @@ const PRODUCT_OPERATIONS = new Map<string, BinaryOperation>([
 ])
 
 /**
- * Turns the text into a tree. Throws an ExpressionError if any part of it is invalid.
+ * Turns text with the symbols on the keys into a tree. Throws an ExpressionError if any part of it is invalid.
  *
  * There is one function per precedence level, from loosest to tightest.
  */
 export function parse(text: string): Expression {
-  if (text.length > MAX_LENGTH) {
-    throw new ExpressionError(`Expression is too long (${MAX_LENGTH} characters at most)`)
+  const extra = text.length - MAX_LENGTH
+  if (extra > 0) {
+    throw new ExpressionError(
+      `Remove ${extra} ${extra === 1 ? 'character' : 'characters'} (${MAX_LENGTH} at most)`,
+      { start: MAX_LENGTH, end: text.length },
+    )
   }
-  const tokens = tokenize(toKeySymbols(text))
+  const tokens = tokenize(text)
   if (tokens.length === 0) {
     throw new ExpressionError('Enter an expression')
   }
   let position = 0
   const atEnd = cursorAt(text.length)
+
+  /** From this token up to the last one that was read. */
+  function rangeFrom(first: number): Range {
+    const last = tokens[position - 1]
+    return { start: tokens[first].start, end: last.start + last.text.length }
+  }
 
   function parseSum(): Expression {
     return parseLeftToRight(SUM_OPERATIONS, parseProduct)
@@ -51,6 +64,7 @@ export function parse(text: string): Expression {
     operations: Map<string, BinaryOperation>,
     parseOperand: () => Expression,
   ): Expression {
+    const first = position
     let left = parseOperand()
     for (;;) {
       const operation = operations.get(tokens[position]?.text)
@@ -58,7 +72,18 @@ export function parse(text: string): Expression {
         return left
       }
       position++
-      left = { kind: 'binary', operation, left, right: parseOperand() }
+      const right = parseOperand()
+      // A bracket at the end means the percent is on its own, as in 200 + (10%).
+      const endsInPercent = tokens[position - 1].text === '%'
+      const percent =
+        operations === SUM_OPERATIONS && endsInPercent ? withoutPercent(right) : undefined
+      left = {
+        kind: percent === undefined ? 'binary' : 'percentChange',
+        operation,
+        left,
+        right: percent ?? right,
+        range: rangeFrom(first),
+      }
     }
   }
 
@@ -66,59 +91,68 @@ export function parse(text: string): Expression {
     if (tokens[position]?.text !== '−') {
       return parsePower()
     }
+    const first = position
     position++
     const startsWithNumber = tokens[position]?.kind === 'number'
     const operand = parseUnary()
+    const range = rangeFrom(first)
     // Only a plain number becomes negative. Brackets and a second minus are operations,
     // and the backend does all of those.
     if (startsWithNumber && operand.kind === 'number') {
-      return { kind: 'number', value: -operand.value }
+      return { kind: 'number', value: -operand.value, range }
     }
     return {
       kind: 'binary',
       operation: 'subtract',
-      left: { kind: 'number', value: 0 },
+      left: { kind: 'number', value: 0, range },
       right: operand,
+      range,
     }
   }
 
   function parsePower(): Expression {
+    const first = position
     const left = parsePercentage()
     if (tokens[position]?.text !== '^') {
       return left
     }
     position++
     // Not parsePower: an exponent may be negative. It gets back here, which makes ^ go right to left.
-    return { kind: 'binary', operation: 'power', left, right: parseUnary() }
+    const right = parseUnary()
+    return { kind: 'binary', operation: 'power', left, right, range: rangeFrom(first) }
   }
 
   function parsePercentage(): Expression {
+    const first = position
     let operand = parsePrimary()
     while (tokens[position]?.text === '%') {
       position++
-      operand = { kind: 'unary', operation: 'percentage', operand }
+      operand = { kind: 'unary', operation: 'percentage', operand, range: rangeFrom(first) }
     }
     return operand
   }
 
   function parsePrimary(): Expression {
+    const first = position
     const token = tokens[position]
     if (token === undefined) {
       throw new ExpressionError(`Add a number after "${tokens[position - 1].text}"`, atEnd)
     }
     position++
     if (token.kind === 'number') {
-      return { kind: 'number', value: token.value }
+      return { kind: 'number', value: token.value, range: rangeFrom(first) }
     }
     if (token.text === '(') {
-      return parseRestOfBrackets()
+      const inner = parseRestOfBrackets()
+      return { ...inner, range: rangeFrom(first) }
     }
-    if (token.text === 'sqrt') {
+    if (token.text === '√') {
       if (tokens[position]?.text !== '(') {
-        throw missingOpeningBracket(token.start + token.text.length)
+        throw new ExpressionError('Add "(" after "√"', cursorAt(token.start + 1))
       }
       position++
-      return { kind: 'unary', operation: 'sqrt', operand: parseRestOfBrackets() }
+      const operand = parseRestOfBrackets()
+      return { kind: 'unary', operation: 'sqrt', operand, range: rangeFrom(first) }
     }
     throw missingNumber(tokens[position - 2], token)
   }
@@ -127,7 +161,7 @@ export function parse(text: string): Expression {
   function parseRestOfBrackets(): Expression {
     const inner = parseSum()
     if (tokens[position] === undefined) {
-      throw new ExpressionError('Missing closing bracket', atEnd)
+      throw new ExpressionError('Add ")" at the end', atEnd)
     }
     if (tokens[position].text !== ')') {
       throw missingOperator()
@@ -138,12 +172,12 @@ export function parse(text: string): Expression {
 
   function missingOperator(): ExpressionError {
     const { text, start } = tokens[position]
-    return new ExpressionError(`Missing operator before "${text}"`, cursorAt(start))
+    return new ExpressionError(`Add an operator before "${text}"`, cursorAt(start))
   }
 
   const expression = parseSum()
   if (tokens[position]?.text === ')') {
-    throw missingOpeningBracket(tokens[position].start)
+    throw extraClosingBracket(tokens[position])
   }
   if (position < tokens.length) {
     throw missingOperator()
@@ -154,7 +188,7 @@ export function parse(text: string): Expression {
 function missingNumber(before: Token | undefined, token: Token): ExpressionError {
   if (before === undefined) {
     return token.text === ')'
-      ? missingOpeningBracket(token.start)
+      ? extraClosingBracket(token)
       : new ExpressionError(`Add a number before "${token.text}"`, cursorAt(token.start))
   }
   if (before.text === '(' && token.text === ')') {
@@ -166,11 +200,21 @@ function missingNumber(before: Token | undefined, token: Token): ExpressionError
   )
 }
 
-function missingOpeningBracket(position: number): ExpressionError {
-  return new ExpressionError('Missing opening bracket', cursorAt(position))
+function extraClosingBracket({ start }: Token): ExpressionError {
+  return new ExpressionError('Remove ")" or add "(" before it', cursorAt(start))
 }
 
-/** Selects nothing, because what is missing must not replace what is there. */
-function cursorAt(position: number): Range {
-  return { start: position, end: position }
+/**
+ * Turns 10% into 10, and −10% into −10. Gives undefined for anything else, such as 2 × 10%.
+ * Only for one side of a sum that ends in %, so a subtraction here is always a minus sign.
+ */
+function withoutPercent(expression: Expression): Expression | undefined {
+  if (expression.kind === 'unary') {
+    return expression.operand
+  }
+  if (expression.kind === 'binary' && expression.operation === 'subtract') {
+    const right = withoutPercent(expression.right)
+    return right && { ...expression, right }
+  }
+  return undefined
 }

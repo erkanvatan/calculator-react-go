@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { ApiError } from '../api/client.ts'
-import { parse } from '../expression/parse.ts'
+import { ApiError, MathError } from '../api/client.ts'
+import { parse as parseSymbols } from '../expression/parse.ts'
+import { toKeySymbols } from '../expression/symbols.ts'
 import { evaluate } from './evaluate.ts'
+
+/** Lets the tests use what people type. */
+const parse = (typed: string) => parseSymbols(toKeySymbols(typed))
 
 /** Fakes a backend that gives these replies in order. Returns the list of calls it gets. */
 function fakeBackend(...replies: Response[]) {
@@ -48,7 +52,26 @@ describe('evaluate', () => {
     ['-2 ^ 2', -4, [['power', { a: 2, b: 2 }, 4], ['subtract', { a: 0, b: 4 }, -4]]],
     ['2 ^ 3 ^ 2', 512, [['power', { a: 3, b: 2 }, 9], ['power', { a: 2, b: 9 }, 512]]],
     ['2 ^ -1', 0.5, [['power', { a: 2, b: -1 }, 0.5]]],
-    ['200 + 10%', 200.1, [['percentage', { a: 10 }, 0.1], ['add', { a: 200, b: 0.1 }, 200.1]]],
+    [
+      '200 + 10%',
+      220,
+      [
+        ['multiply', { a: 200, b: 10 }, 2000],
+        ['percentage', { a: 2000 }, 20],
+        ['add', { a: 200, b: 20 }, 220],
+      ],
+    ],
+    // The 5 is used twice, but only one call works it out.
+    [
+      '(2 + 3) - 20%',
+      4,
+      [
+        ['add', { a: 2, b: 3 }, 5],
+        ['multiply', { a: 5, b: 20 }, 100],
+        ['percentage', { a: 100 }, 1],
+        ['subtract', { a: 5, b: 1 }, 4],
+      ],
+    ],
     ['-50%', -0.5, [['percentage', { a: 50 }, 0.5], ['subtract', { a: 0, b: 0.5 }, -0.5]]],
     ['sqrt(sqrt(16))', 2, [['sqrt', { a: 16 }, 4], ['sqrt', { a: 4 }, 2]]],
   ])('solves %s', async (text, want, steps) => {
@@ -101,9 +124,31 @@ describe('evaluate', () => {
     )
 
     await expect(evaluate(parse('1 / 0 + 2 * 3'), neverCancel)).rejects.toThrow(
-      new ApiError('Cannot divide by zero'),
+      'Cannot divide by zero',
     )
 
     expect(calls).toEqual([['/api/v1/divide', { a: 1, b: 0 }]])
+  })
+
+  test.each([
+    ['5 ÷ (3 − 3) + 1', [result(0)], '(3 − 3)'],
+    ['1 + √(−4)', [], '−4'],
+    ['9 + 5%', [], '5'],
+  ])('a math error in %s says which part to fix', async (text, replies, want) => {
+    fakeBackend(...replies, Response.json({ error: { message: 'No' } }, { status: 422 }))
+
+    const error = await evaluate(parse(text), neverCancel).catch((error: unknown) => error)
+
+    const { start, end } = (error as MathError).range!
+    expect(text.slice(start, end)).toBe(want)
+  })
+
+  test('a broken server does not point at the expression', async () => {
+    fakeBackend(Response.json({ error: { message: 'Something went wrong' } }, { status: 500 }))
+
+    const error = await evaluate(parse('1 + 2'), neverCancel).catch((error: unknown) => error)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).not.toHaveProperty('range')
   })
 })

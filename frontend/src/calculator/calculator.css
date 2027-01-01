@@ -11,12 +11,14 @@
   --ink: #1b2130;
   --muted: #4d566b;
   --hint: #687187;
-  --key: #f1f4f9;
-  --key-hover: #e5eaf3;
-  --key-active: #d6ddeb;
-  --command: #dfe5f3;
-  --command-hover: #d0d9ed;
-  --command-active: #bfcbe5;
+  --key: #e8edf5;
+  --key-hover: #dbe2ed;
+  --key-active: #ccd5e4;
+  --command: #d3dcef;
+  --command-hover: #c4cfe7;
+  --command-active: #b3c1df;
+  --hairline: #dfe5f3;
+  --line: #858fa6;
   --navy: #22336b;
   --navy-hover: #2f4488;
   --navy-active: #17244f;
@@ -27,6 +29,10 @@
   --expression-size: 28px;
   --answer-size: 88px;
   --message-size: 18px;
+  /* How many lines a long expression gets before it scrolls. */
+  --lines: 2;
+  /* Room for all of them at their smallest size, so the keys stay where they are. */
+  --field-height: calc(10px + 1.2 * 20px * var(--lines));
 }
 
 * {
@@ -34,7 +40,7 @@
 }
 
 ::selection {
-  background: var(--command-active);
+  background: var(--command-hover);
 }
 
 body {
@@ -72,7 +78,7 @@ body {
 }
 
 .title {
-  margin: 0 0 40px;
+  margin: 0 0 24px;
   font-size: 22px;
   font-weight: 600;
   line-height: 1.2;
@@ -87,10 +93,14 @@ body {
   white-space: nowrap;
 }
 
-/* Holds the line, so that the fade on a cut-off expression does not reach it. */
+/* Holds the line, so that the fade on a cut-off expression does not reach it. The text sits on the line. */
 .field {
+  display: grid;
+  align-content: end;
+  min-height: var(--field-height);
   margin-top: auto;
-  border-bottom: 2px solid var(--command);
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--line);
 }
 
 .field:focus-within {
@@ -99,9 +109,10 @@ body {
 
 .expression {
   display: block;
+  grid-area: 1 / 1;
   width: 100%;
-  /* Does not follow the font size, so nothing moves when a long expression gets smaller. */
-  height: max(44px, 1.4 * var(--expression-size));
+  height: 100%;
+  overflow: auto;
   padding: 0;
   border: 0;
   outline: none;
@@ -109,10 +120,20 @@ body {
   color: var(--muted);
   caret-color: var(--navy);
   font: inherit;
-  /* 0.6em is about as wide as a digit, so a long expression shrinks before it is cut off. */
+  /* 0.6em is about as wide as a digit, so a long expression shrinks before it needs a second line. */
   font-size: clamp(20px, 100cqi / (0.6 * var(--length)), var(--expression-size));
-  line-height: 1.4;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  resize: none;
+  /* A scrollbar would take room that the mirror does not know about. The faded edge shows the same. */
+  scrollbar-width: none;
   text-align: right;
+  white-space: pre-wrap;
+}
+
+.mirror {
+  max-height: calc(1.2em * var(--lines));
+  visibility: hidden;
 }
 
 .expression::placeholder {
@@ -121,24 +142,24 @@ body {
 }
 
 /* Fades only part of the way, so the cursor still shows at the edge. */
-.expression[data-cut-left],
-.expression[data-cut-right] {
+.expression[data-cut-top],
+.expression[data-cut-bottom] {
   --faded: rgb(0 0 0 / 0.2);
   mask-image: linear-gradient(
-    to right,
-    var(--left, #000),
-    #000 32px,
-    #000 calc(100% - 32px),
-    var(--right, #000)
+    to bottom,
+    var(--top, #000),
+    #000 16px,
+    #000 calc(100% - 16px),
+    var(--bottom, #000)
   );
 }
 
-.expression[data-cut-left] {
-  --left: var(--faded);
+.expression[data-cut-top] {
+  --top: var(--faded);
 }
 
-.expression[data-cut-right] {
-  --right: var(--faded);
+.expression[data-cut-bottom] {
+  --bottom: var(--faded);
 }
 
 /* As tall as a full-size answer, so nothing moves when one arrives. Only a very long error needs more. */
@@ -160,6 +181,15 @@ body {
 /* Margins and not spaces, so a copied answer has none. */
 .group + .group {
   margin-left: 0.18em;
+}
+
+/* Not part of the text, so a copied answer is a plain number. */
+.about::before {
+  content: '≈';
+  margin-right: 0.15em;
+  color: var(--muted);
+  font-size: 0.6em;
+  font-weight: 400;
 }
 
 /* Only there for copied text and screen readers. */
@@ -243,15 +273,16 @@ body {
   color: var(--panel);
 }
 
-/* Fills the row: there is one key less than the grid has room for. */
-.key-wide {
-  grid-column: span 2;
-}
-
 /* Symbols are drawn smaller than digits. */
 .key-operator,
 .key-equals {
   font-size: 38px;
+}
+
+/* The font draws it high up, where an exponent goes. */
+.raised-sign {
+  position: relative;
+  top: 0.18em;
 }
 
 @media (hover: hover) {
@@ -315,14 +346,17 @@ body {
     max-height: none;
     border-radius: 0;
   }
+}
 
-  .title {
-    margin-bottom: 24px;
+/* A tall phone, or a tall window with the answer above the keys, has room for one more line. */
+@media (max-width: 480px) and (min-height: 821px), (min-width: 481px) and (orientation: portrait) and (min-height: 760px) {
+  :root {
+    --lines: 3;
   }
 }
 
 /* A small phone with the browser bars showing. */
-@media (max-width: 480px) and (max-height: 543px) {
+@media (max-width: 480px) and (max-height: 560px) {
   .title {
     margin-bottom: 0;
   }
@@ -332,8 +366,34 @@ body {
   }
 }
 
+/* The very shortest. Clicking anywhere above the keys still focuses the field. */
+@media (max-width: 480px) and (max-height: 524px) {
+  :root {
+    --answer-size: 48px;
+  }
+
+  .screen {
+    padding-top: 8px;
+  }
+
+  .title {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .keypad {
+    padding-block: 8px;
+  }
+}
+
 /* Wide screens: the answer on the left, the keys on the right. */
 @media (min-width: 481px) and (orientation: landscape) {
+  /* The free space above the expression has room for its other lines. */
+  :root {
+    --lines: 3;
+    --field-height: 44px;
+  }
+
   .page {
     padding: 8px;
   }
@@ -354,7 +414,7 @@ body {
     grid-auto-rows: minmax(44px, 1fr);
     min-height: auto;
     padding: var(--inset);
-    border-left: 1px solid var(--command);
+    border-left: 1px solid var(--hairline);
   }
 }
 

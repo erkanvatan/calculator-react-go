@@ -11,14 +11,16 @@ import {
   type SubmitEvent,
 } from 'react'
 import { flushSync } from 'react-dom'
-import { ApiError } from '../api/client.ts'
-import { ExpressionError, type Range } from '../expression/errors.ts'
+import { ApiError, MathError } from '../api/client.ts'
+import { cursorAt, ExpressionError, type Range } from '../expression/errors.ts'
 import { parse } from '../expression/parse.ts'
 import { toKeySymbols } from '../expression/symbols.ts'
 import { Answer } from './Answer.tsx'
 import './calculator.css'
 import { continueFrom } from './continueFrom.ts'
 import { evaluate } from './evaluate.ts'
+import { useHold } from './useHold.ts'
+import { endOfChange, useUndo } from './useUndo.ts'
 
 type Outcome =
   | { kind: 'none' }
@@ -29,22 +31,32 @@ type Outcome =
 type Key = {
   /** What the key types, unless it has an action. */
   text: string
-  action?: 'clear' | 'backspace' | 'submit'
+  action?: 'clear' | 'backspace' | 'undo' | 'submit'
   /** For screen readers, which may skip or misread a symbol. */
   name?: string
   /** What the key shows, if that is not its text. */
   face?: ReactNode
+  /** Shows on hover, for keys that are not clear on their own. */
+  hint?: string
 }
 
+/** The root key types all of this at once, so one Backspace removes it. */
+const ROOT = '√('
+
 const KEYS: Key[] = [
-  { text: 'C', name: 'Clear', action: 'clear' },
+  { text: 'C', name: 'Clear', action: 'clear', hint: 'Clear (Esc)' },
   { text: '(', name: 'Open bracket' },
   { text: ')', name: 'Close bracket' },
   { text: '⌫', name: 'Backspace', action: 'backspace', face: <Icon path="M9 5h12v14H9l-6-7zM12 9l6 6M18 9l-6 6" /> },
-  // The font has no root sign.
-  { text: 'sqrt(', name: 'Square root', face: <Icon path="M4 13l3-2 4 8 4-14h6" /> },
-  { text: '^', name: 'Power' },
-  { text: '%', name: 'Percent' },
+  {
+    text: ROOT,
+    name: 'Square root',
+    // The font has no root sign.
+    face: <Icon path="M4 13l3-2 4 8 4-14h6" />,
+    hint: '√(9) = 3. You can also type sqrt.',
+  },
+  { text: '^', name: 'Power', face: <span className="raised-sign">^</span>, hint: '2^3 = 8' },
+  { text: '%', name: 'Percent', hint: '50% = 0.5, and 200 + 10% = 220' },
   { text: '÷', name: 'Divide' },
   { text: '7' },
   { text: '8' },
@@ -58,17 +70,26 @@ const KEYS: Key[] = [
   { text: '2' },
   { text: '3' },
   { text: '+', name: 'Add' },
+  {
+    text: 'undo',
+    name: 'Undo',
+    action: 'undo',
+    face: <Icon path="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H9" />,
+    hint: 'Undo (Ctrl+Z)',
+  },
   { text: '0' },
   { text: '.', name: 'Decimal point' },
   { text: '=', name: 'Equals', action: 'submit' },
 ]
 
+const NO_OUTCOME: Outcome = { kind: 'none' }
+
 export function Calculator() {
-  const [text, setText] = useState('')
-  const [outcome, setOutcome] = useState<Outcome>({ kind: 'none' })
+  const { text, change, go, canUndo } = useUndo()
+  const [outcome, setOutcome] = useState<Outcome>(NO_OUTCOME)
   const [attempt, setAttempt] = useState(0)
-  const input = useRef<HTMLInputElement>(null)
-  const clearedText = useRef('')
+  const input = useRef<HTMLTextAreaElement>(null)
+  const mirror = useRef<HTMLDivElement>(null)
   const loading = outcome.kind === 'loading'
   const failed = outcome.kind === 'error'
 
@@ -78,9 +99,25 @@ export function Calculator() {
 
   /** Drops the old outcome too, so an answer never sits under a different expression. */
   function edit(newText: string) {
-    setText(newText)
-    setOutcome({ kind: 'none' })
-    clearedText.current = ''
+    change(newText)
+    setOutcome(NO_OUTCOME)
+  }
+
+  /** Undo (-1) or redo (1). */
+  function travel(step: -1 | 1) {
+    if (loading) {
+      return
+    }
+    const newText = flushSync(() => {
+      const restored = go(step)
+      if (restored !== undefined) {
+        setOutcome(NO_OUTCOME)
+      }
+      return restored
+    })
+    if (newText !== undefined) {
+      select(cursorAt(endOfChange(text, newText)))
+    }
   }
 
   async function submit() {
@@ -98,7 +135,7 @@ export function Calculator() {
       const value = await evaluate(parse(text), calls.signal)
       setOutcome({ kind: 'result', value })
       // The next key comes after the answer, even if the last edit was in the middle.
-      select({ start: text.length, end: text.length })
+      select(cursorAt(text.length))
     } catch (error) {
       if (!calls.signal.aborted) {
         showError(error)
@@ -111,7 +148,7 @@ export function Calculator() {
     const isForUser = inExpression || error instanceof ApiError
     const message = isForUser ? error.message : 'Something went wrong'
     setOutcome({ kind: 'error', message, inExpression })
-    if (inExpression && error.range !== undefined) {
+    if ((inExpression || error instanceof MathError) && error.range !== undefined) {
       // A selection only shows in a field that has the focus.
       focusInput()
       select(error.range)
@@ -122,12 +159,10 @@ export function Calculator() {
   function cancelOrClear() {
     if (outcome.kind === 'loading') {
       outcome.calls.abort()
-      setOutcome({ kind: 'none' })
+      setOutcome(NO_OUTCOME)
       return
     }
-    const lastText = text || clearedText.current
     edit('')
-    clearedText.current = lastText
   }
 
   function press(key: Key) {
@@ -139,17 +174,27 @@ export function Calculator() {
       if (!typeAfterAnswer(key.text)) {
         replaceSelection(key.text)
       }
-    } else if (key.action === 'backspace') {
+    } else if (key.action === 'undo') {
+      travel(-1)
+    }
+  }
+
+  const holdBackspace = useHold(() => {
+    if (!loading) {
       backspace()
     }
+  })
+
+  function isAfterRoot(): boolean {
+    const { selectionStart, selectionEnd } = input.current!
+    return selectionStart === selectionEnd && text.endsWith(ROOT, selectionStart)
   }
 
   function backspace() {
     const field = input.current!
     const start = field.selectionStart!
     if (start === field.selectionEnd) {
-      // The root key adds all of this at once, and a phone has no letters to fix half of it.
-      const length = text.endsWith('sqrt(', start) ? 'sqrt('.length : 1
+      const length = isAfterRoot() ? ROOT.length : 1
       field.setSelectionRange(Math.max(0, start - length), start)
     }
     replaceSelection('')
@@ -159,23 +204,26 @@ export function Calculator() {
   function replaceSelection(added: string) {
     const field = input.current!
     const start = field.selectionStart!
-    const newText = text.slice(0, start) + added + text.slice(field.selectionEnd!)
-    editAtCursor(newText, start + added.length)
+    enter(text.slice(0, start) + added + text.slice(field.selectionEnd!), start + added.length)
+  }
+
+  /** Cleans up new text first. A deleted character can turn it into a root too, as in sq5rt. */
+  function enter(typed: string, cursor: number) {
+    const newText = clean(typed)
+    editAtCursor(newText, Math.min(typedSymbols(typed.slice(0, cursor)).length, newText.length))
   }
 
   function editAtCursor(newText: string, cursor: number) {
     // React moves the cursor to the end when it changes the field, so wait for that, then move it.
     flushSync(() => edit(newText))
-    select({ start: cursor, end: cursor })
+    select(cursorAt(cursor))
   }
 
-  function type({ target }: ChangeEvent<HTMLInputElement>) {
-    const newText = clean(target.value)
-    if (newText === target.value) {
-      edit(newText)
+  function type({ target }: ChangeEvent<HTMLTextAreaElement>) {
+    if (clean(target.value) === target.value) {
+      edit(target.value)
     } else {
-      const beforeCursor = target.value.slice(0, target.selectionStart!)
-      editAtCursor(newText, Math.min(typedSymbols(beforeCursor).length, newText.length))
+      enter(target.value, target.selectionStart!)
     }
   }
 
@@ -196,7 +244,7 @@ export function Calculator() {
       if (browserAddsIt) {
         // The browser works out the cursor from the old text, so put it right once the new text is in.
         const field = input.current!
-        const moveToEnd = () => select({ start: field.value.length, end: field.value.length })
+        const moveToEnd = () => select(cursorAt(field.value.length))
         field.addEventListener('input', moveToEnd, { once: true })
       }
     }
@@ -206,7 +254,7 @@ export function Calculator() {
   function select({ start, end }: Range) {
     const field = input.current!
     field.setSelectionRange(start, end)
-    scrollToSelection(field)
+    scrollToSelection(field, mirror.current!)
   }
 
   function submitForm(event: SubmitEvent) {
@@ -232,13 +280,13 @@ export function Calculator() {
     if (event.key === 'Escape') {
       cancelOrClear()
     } else if (event.ctrlKey || event.metaKey || event.altKey) {
-      const isUndo = event.key.toLowerCase() === 'z' && !event.shiftKey && !event.altKey
-      // The browser cannot undo a clear, because a script did it.
-      if (isUndo && text === '' && clearedText.current !== '') {
+      const key = event.key.toLowerCase()
+      const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey)
+      if ((key === 'z' || isRedo) && !event.altKey) {
         event.preventDefault()
-        edit(clearedText.current)
+        travel(isRedo ? 1 : -1)
       }
-    } else if (event.key === '=' || (event.key === 'Enter' && focused === document.body)) {
+    } else if (event.key === '=' || (event.key === 'Enter' && !(focused instanceof HTMLButtonElement))) {
       event.preventDefault()
       void submit()
     } else if (/^([^ ]|Backspace|Dead)$/.test(event.key) && focused !== input.current) {
@@ -249,6 +297,17 @@ export function Calculator() {
   })
 
   const onBeforeInput = useEffectEvent((event: InputEvent) => {
+    // Undo can also come from a menu, or from shaking a phone.
+    if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
+      event.preventDefault()
+      travel(event.inputType === 'historyUndo' ? -1 : 1)
+      return
+    }
+    if (event.inputType === 'deleteContentBackward' && event.cancelable && isAfterRoot()) {
+      event.preventDefault()
+      backspace()
+      return
+    }
     // On many keyboards ^ waits for the next letter, and then the browser does not let anyone stop it.
     if (event.data && typeAfterAnswer(clean(event.data), !event.cancelable)) {
       event.preventDefault()
@@ -277,12 +336,19 @@ export function Calculator() {
           <label className="visually-hidden" htmlFor="expression">
             Expression
           </label>
-          <div className="field">
-            <input
+          <div
+            className="field"
+            style={{ '--length': Math.max(1, text.length) } as CSSProperties}
+          >
+            {/* Takes as many lines as the text needs, and the field on top of it follows. */}
+            <div ref={mirror} className="expression mirror" aria-hidden="true">
+              {text}
+            </div>
+            <textarea
               ref={input}
               id="expression"
               className="expression"
-              style={{ '--length': Math.max(1, text.length) } as CSSProperties}
+              rows={1}
               placeholder="Try (2 + 3) × 4"
               value={text}
               onChange={type}
@@ -309,9 +375,13 @@ export function Calculator() {
               type={key.action === 'submit' ? 'submit' : 'button'}
               className={`key ${keyStyle(key)}`}
               aria-label={key.name}
+              title={key.hint}
               // Not `disabled`, which would drop the focus of someone who tabs to the keys.
-              aria-disabled={loading && key.action !== 'clear'}
+              aria-disabled={
+                (loading && key.action !== 'clear') || (key.action === 'undo' && !canUndo)
+              }
               onClick={() => press(key)}
+              {...(key.action === 'backspace' && holdBackspace)}
             >
               {key.face ?? key.text}
             </button>
@@ -327,30 +397,37 @@ function clean(typed: string): string {
   return typedSymbols(typed).replace(/=\s*$/, '')
 }
 
-/** Also reads 5² as 5^2, because on Linux a ^ that waits for the next letter turns a 2 into ². */
+/** Puts it all on one line. Also reads 5² as 5^2, because on Linux a ^ that waits for the next letter turns a 2 into ². */
 function typedSymbols(typed: string): string {
   const plain = typed.replace(/[⁰¹²³⁴-⁾]+/g, (raised) => `^${raised.normalize('NFKC')}`)
-  return toKeySymbols(plain)
+  return toKeySymbols(plain).replace(/\s*\n\s*/g, ' ')
 }
 
-/** Chrome does this for real typing, but not for text or a selection that a script puts in. */
-function scrollToSelection(field: HTMLInputElement) {
-  if (field.scrollWidth <= field.clientWidth) {
+/**
+ * Chrome does this for real typing, but not for text or a selection that a script puts in.
+ * A field does not tell where its lines are. The mirror has the same lines, and it does.
+ */
+function scrollToSelection(field: HTMLTextAreaElement, mirror: HTMLElement) {
+  if (field.scrollHeight <= field.clientHeight) {
     return
   }
-  const canvas = document.createElement('canvas').getContext('2d')!
-  canvas.font = getComputedStyle(field).font
-  const widthUpTo = (end: number) => canvas.measureText(field.value.slice(0, end)).width
-  const start = widthUpTo(field.selectionStart!)
-  const end = widthUpTo(field.selectionEnd!)
-  field.scrollLeft = Math.min(start, Math.max(field.scrollLeft, end - field.clientWidth))
+  const range = document.createRange()
+  const text = mirror.firstChild!
+  range.setStart(text, field.selectionStart)
+  range.setEnd(text, field.selectionEnd)
+  const { top, bottom } = range.getBoundingClientRect()
+  const textTop = mirror.getBoundingClientRect().top
+  field.scrollTop = Math.min(
+    top - textTop,
+    Math.max(field.scrollTop, bottom - textTop - field.clientHeight),
+  )
 }
 
 /** Tells the CSS which edges to fade, to show that there is more text there. */
-function markCutEdges(field: HTMLInputElement) {
-  const hiddenRight = field.scrollWidth - field.clientWidth - field.scrollLeft
-  field.toggleAttribute('data-cut-left', field.scrollLeft > 1)
-  field.toggleAttribute('data-cut-right', hiddenRight > 1)
+function markCutEdges(field: HTMLTextAreaElement) {
+  const hiddenBelow = field.scrollHeight - field.clientHeight - field.scrollTop
+  field.toggleAttribute('data-cut-top', field.scrollTop > 1)
+  field.toggleAttribute('data-cut-bottom', hiddenBelow > 1)
 }
 
 function keyStyle({ text, action }: Key): string {
@@ -358,7 +435,7 @@ function keyStyle({ text, action }: Key): string {
     return 'key-equals'
   }
   if (/[\d.]/.test(text)) {
-    return text === '0' ? 'key-wide' : ''
+    return ''
   }
   return '^÷×−+'.includes(text) ? 'key-command key-operator' : 'key-command'
 }
@@ -368,7 +445,7 @@ function OutcomeText({ outcome }: { outcome: Outcome }) {
     case 'none':
       return null
     case 'loading':
-      return <span className="loading">Calculating…</span>
+      return <span className="loading">Calculating… Press C to stop.</span>
     case 'error':
       return <span className="error">{outcome.message}</span>
     case 'result':

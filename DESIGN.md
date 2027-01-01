@@ -7,12 +7,14 @@ colors:
   ink: "#1b2130"
   muted: "#4d566b"
   hint: "#687187"
-  key: "#f1f4f9"
-  key-hover: "#e5eaf3"
-  key-active: "#d6ddeb"
-  command: "#dfe5f3"
-  command-hover: "#d0d9ed"
-  command-active: "#bfcbe5"
+  key: "#e8edf5"
+  key-hover: "#dbe2ed"
+  key-active: "#ccd5e4"
+  command: "#d3dcef"
+  command-hover: "#c4cfe7"
+  command-active: "#b3c1df"
+  hairline: "#dfe5f3"
+  line: "#858fa6"
   navy: "#22336b"
   navy-hover: "#2f4488"
   navy-active: "#17244f"
@@ -28,7 +30,7 @@ typography:
     fontFamily: "Figtree, system-ui, sans-serif"
     fontSize: "34px"
     fontWeight: 400
-    lineHeight: 1.4
+    lineHeight: 1.2
   key:
     fontFamily: "Figtree, system-ui, sans-serif"
     fontSize: "30px"
@@ -84,6 +86,7 @@ Blue-grays, and one navy.
 - **Page** and **Panel:** the pale page and the one white panel on it.
 - **Ink:** the answer, the title and the number keys. **Muted:** the expression. **Hint:** the placeholder.
 - **Key** and **Command:** number keys are paler than the keys that do something.
+- **Hairline:** between the answer and the keys. **Line:** under the expression, dark enough to see without focus.
 - **Error:** error text only.
 
 **The One Navy Rule.** Only the equals key is filled with navy. Elsewhere navy is for symbols, the cursor and focus.
@@ -92,15 +95,17 @@ Blue-grays, and one navy.
 
 Figtree for everything, served from the app. The answer uses digits of equal width.
 
-The answer shrinks to fit its box and never wraps. Small gaps split its thousands, and an exponent is raised. A long
-expression shrinks too, down to 20px, and then its cut-off edge fades. Where space is short, sizes step
-down: answer 88px or 72px, expression 28px, message 18px. Operators, `^` and equals are 38px, because symbols are
-drawn smaller than digits. The root sign is a drawn icon like backspace, because the font does not have it.
+The answer shrinks to fit its box and never wraps. Small gaps split its thousands, and an exponent is raised. A
+rounded answer has a small, muted `≈` in front. A long expression shrinks too, down to 20px. Then it wraps to 3 lines,
+or 2 where the screen is short, and after that it scrolls and its cut-off edge fades. Where space is short, sizes step
+down: answer 88px, 72px or 48px, expression 28px, message 18px. Operators, `^` and equals are 38px, because symbols are
+drawn smaller than digits. The root sign is a drawn icon like backspace, because the font does not have it. In the
+expression it comes from the system font. `^` is moved down to the middle of its key.
 
 ## Layout
 
 Six rows of four keys. Clear, the brackets and backspace are on top, then root, power, percent and divide. The digits
-follow, with the other operators on the right. Zero is two keys wide, and equals is in the bottom corner.
+follow, with the other operators on the right. Undo is left of zero, and equals is in the bottom corner.
 
 - **Wide** (over 480px, landscape): a panel up to 1040 by 600px. The keypad takes up to 440px.
 - **Tall:** a 440px panel, with the answer above the keys. Key rows share the height that is left, from
@@ -108,7 +113,9 @@ follow, with the other operators on the right. Zero is two keys wide, and equals
 - **Phone** (up to 480px, or upright and up to 676px high): the panel fills the screen and the keys sit at the bottom.
 - Phones, either way up, use a gap of 8px and an inset of 16px. On its side and up to 351px high, the panel fills the
   screen and the keys get 8px above and below.
-- The answer area keeps its height when empty, so nothing moves when an answer arrives.
+- The smallest phones (up to 480px wide and 524px high) hide the title from view, to keep equals on screen.
+- The answer area keeps its height when empty, so nothing moves when an answer arrives. The expression has room for all
+  its lines from the start, or grows up into free space.
 
 ## Elevation & Depth
 
@@ -116,13 +123,14 @@ Flat. No shadows. The panel stands out by color alone.
 
 ## Shapes
 
-Rounded corners: 28px on the panel, 16px on keys. One hairline, in the command color, divides the answer from the keys.
-A 2px line under the expression, in the same color, turns navy while the field has the focus.
+Rounded corners: 28px on the panel, 16px on keys. One hairline divides the answer from the keys.
+A 2px line under the expression turns navy while the field has the focus.
 
 ## Components
 
 - **Keys:** darker on hover, darker again on press. Focus is a 3px navy ring, 2px outside the key. While the server
-  works, keys fade to half after 200ms, except clear, which stops the work.
+  works, keys fade to half after 200ms, except clear, which stops the work. Undo is faded while there is nothing to undo.
+  Keys that are not clear on their own have a hint on hover.
 - **Expression:** a plain text field, right-aligned, with only the line under it. Its label is there for screen
   readers only.
 - **Message:** errors and the loading text sit right under the expression. An error says what to do next.
@@ -132,7 +140,7 @@ A 2px line under the expression, in the same color, turns navy while the field h
 ### Do:
 
 - **Do** add new operation keys in the command style.
-- **Do** keep the keys and the text field at least 44px in both directions.
+- **Do** keep the keys at least 44px in both directions. A tap anywhere above the keys focuses the text field.
 
 ### Don't:
 

@@ -58,6 +58,12 @@ and it is merged to `main`.
   - Tests: every row of the expression table in `AGENTS.md`, plus nested `sqrt( )`.
   - Done when: every row of that table gives its answer in a real browser.
 
+- [x] **Fix what the second design critique found.** `feat/calculator-critique-fixes-2`
+  - `%` after `+` or `-` takes a percent of what comes before. `√` in place of `sqrt`. An undo key, and undo for every
+    change. Long expressions wrap. Math errors select the part to fix. A mark on rounded answers, an error for answers
+    too close to zero, clearer messages, and a layout that fits 320 by 454.
+  - Done when: every finding is fixed in a real browser, from 1440px down to 320px.
+
 - [ ] **7. Docker.** `feat/docker`
   - Go serves the built frontend from `STATIC_DIR`. Multi-stage `Dockerfile`, `.dockerignore`, `make docker`.
   - Tests: the page and the API are both served, and an unknown `/api/` path still returns JSON.

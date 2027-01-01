@@ -5,8 +5,8 @@ import { formatResult } from './formatResult.ts'
  * an operator carries on from the answer, and a number or a root starts again.
  */
 export function continueFrom(text: string, answer: number, added: string): string {
-  // Only the "s" of "sqrt", because a keyboard sends one letter at a time.
-  if (/^\s*[\d.(s]/.test(added)) {
+  // The "s" is for "sqrt", because a keyboard sends one letter at a time.
+  if (/^\s*[\d.(√s]/i.test(added)) {
     return ''
   }
   const operand = asOperand(text, answer)
@@ -20,6 +20,6 @@ export function continueFrom(text: string, answer: number, added: string): strin
  * 1÷3 and then ×3 gives 1 and not 0.999999999999.
  */
 function asOperand(text: string, answer: number): string {
-  const shown = formatResult(answer)
+  const { text: shown } = formatResult(answer)
   return Number(shown.replace('−', '-')) === answer ? shown : `(${text.trim()})`
 }

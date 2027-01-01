@@ -6,7 +6,7 @@ export type Token = { text: string; start: number } & (
 )
 
 // A number, a symbol, or any other character, which is an error.
-const TOKEN = /([\d.]+)|([−+×÷^%()]|sqrt)|\S/gu
+const TOKEN = /([\d.]+)|([−+×÷^%()√])|\S/gu
 
 /** Splits the text into numbers and the symbols on the keys. Throws an ExpressionError on anything else. */
 export function tokenize(text: string): Token[] {
@@ -15,7 +15,8 @@ export function tokenize(text: string): Token[] {
     if (number !== undefined) {
       const value = Number(number)
       if (Number.isNaN(value)) {
-        throw new ExpressionError(`"${number}" is not a valid number`, range)
+        const message = number === '.' ? 'Add a digit to "."' : `Leave only one dot in "${number}"`
+        throw new ExpressionError(message, range)
       }
       return { kind: 'number', text: match, start, value }
     }
@@ -23,7 +24,7 @@ export function tokenize(text: string): Token[] {
       return { kind: 'symbol', text: match, start }
     }
     throw new ExpressionError(
-      match === ',' ? 'Leave out the commas' : `Unexpected character "${match}"`,
+      match === ',' ? 'Use a dot for decimals, and no commas in thousands' : `Remove "${match}"`,
       range,
     )
   })

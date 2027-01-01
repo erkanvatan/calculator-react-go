@@ -122,9 +122,14 @@ func writeResult(w http.ResponseWriter, result float64, err error) {
 		writeError(w, http.StatusUnprocessableEntity, "negative_square_root",
 			"Cannot take the square root of a negative number")
 	case errors.Is(err, calc.ErrUndefinedResult):
-		writeError(w, http.StatusUnprocessableEntity, "undefined_result", "This has no real answer")
+		writeError(w, http.StatusUnprocessableEntity, "undefined_result",
+			"A negative number to a fractional power has no real answer")
 	case errors.Is(err, calc.ErrResultOutOfRange):
-		writeError(w, http.StatusUnprocessableEntity, "result_out_of_range", "The result is too large")
+		writeError(w, http.StatusUnprocessableEntity, "result_out_of_range",
+			"The answer is too large for this calculator")
+	case errors.Is(err, calc.ErrResultTooSmall):
+		writeError(w, http.StatusUnprocessableEntity, "result_too_small",
+			"The answer is too close to zero for this calculator")
 	default:
 		log.Printf("unmapped calc error: %v", err)
 		writeError(w, http.StatusInternalServerError, "internal_error", "Something went wrong")
