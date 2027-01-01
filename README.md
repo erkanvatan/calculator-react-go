@@ -75,14 +75,15 @@ Or run each side in its own terminal, from the root of the repo:
 (cd frontend && npm ci && npm run dev)
 ```
 
-| Command       | Does                                                   |
-| ------------- | ------------------------------------------------------ |
-| `make dev`    | runs both apps                                         |
-| `make test`   | runs all tests                                         |
-| `make lint`   | runs `golangci-lint`, the frontend lint and type check |
-| `make check`  | runs lint, tests and build                             |
-| `make docker` | builds the image                                       |
-| `make demo`   | records the demo at the top of this page again         |
+| Command         | Does                                                   |
+| --------------- | ------------------------------------------------------ |
+| `make dev`      | runs both apps                                         |
+| `make test`     | runs all tests                                         |
+| `make lint`     | runs `golangci-lint`, the frontend lint and type check |
+| `make check`    | runs lint, tests and build                             |
+| `make coverage` | measures test coverage again, for `docs/coverage.md`   |
+| `make docker`   | builds the image                                       |
+| `make demo`     | records the demo at the top of this page again         |
 
 The first `make demo` also downloads a browser, Chromium, to record with.
 
@@ -109,6 +110,9 @@ Or one side at a time, from the root of the repo:
 - **Backend:** table-driven tests for the math, and `httptest` requests that check the API and its errors.
 - **Frontend:** the parser is tested as plain functions, the API client with a fake `fetch`, and the screen the way a
   person uses it, with React Testing Library.
+
+[docs/coverage.md](docs/coverage.md) shows how much of the code the tests run. `make coverage` makes it again.
+The code that only starts the server or puts the app on the page has no unit tests, so it shows as 0%.
 
 ## API
 

@@ -131,3 +131,7 @@ and it is merged to `main`.
 - [x] **10.1. Show more in the demo.** `docs/demo-responsive`
   - A "Keyboard" label on the typed part. The error part runs at phone size, to show the responsive layout.
   - Done when: `make demo` records both, and the demo is still under 25 seconds and 8 MB.
+
+- [x] **10.2. Coverage report.** `docs/coverage`
+  - Add `make coverage`. It runs the tests of both sides and writes `docs/coverage.md`.
+  - Done when: `make coverage` rebuilds the page from scratch, and the README links to it.

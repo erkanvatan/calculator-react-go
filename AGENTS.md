@@ -187,14 +187,15 @@ From loosest to tightest:
 - Config: `PORT` (default `8080`) and `STATIC_DIR` (unset means API only).
 - The server sets timeouts and shuts down cleanly on SIGTERM.
 
-| Command       | Does                                       |
-| ------------- | ------------------------------------------ |
-| `make dev`    | runs both apps                             |
-| `make test`   | runs all tests                             |
-| `make lint`   | `golangci-lint`, frontend lint, type check |
-| `make check`  | lint, tests and build                      |
-| `make docker` | builds the image                           |
-| `make demo`   | records the README demo again              |
+| Command         | Does                                       |
+| --------------- | ------------------------------------------ |
+| `make dev`      | runs both apps                             |
+| `make test`     | runs all tests                             |
+| `make lint`     | `golangci-lint`, frontend lint, type check |
+| `make check`    | lint, tests and build                      |
+| `make coverage` | makes `docs/coverage.md` again             |
+| `make docker`   | builds the image                           |
+| `make demo`     | records the README demo again              |
 
 A slice adds the targets it needs. Until then a target may be missing.
 

@@ -1,4 +1,4 @@
-.PHONY: dev dev-backend dev-frontend test lint check docker demo
+.PHONY: dev dev-backend dev-frontend test lint check coverage docker demo
 
 # -j2 runs both at once, and Ctrl+C stops both.
 dev: frontend/node_modules
@@ -22,6 +22,22 @@ lint: frontend/node_modules
 check: lint test
 	cd backend && go build ./...
 	cd frontend && npm run build
+
+# The reports are made first, so a failing test leaves the old page alone.
+coverage: frontend/node_modules
+	mkdir -p docs/dist
+	cd backend && go test -coverpkg=./... -coverprofile=../docs/dist/backend.out ./...
+	cd backend && go tool cover -func=../docs/dist/backend.out > ../docs/dist/backend.txt
+	cd frontend && npm test -- --coverage
+	{ \
+		printf '# Test coverage\n\nHow much of the code the tests run. Made by `make coverage`, so do not edit it by hand.\n'; \
+		printf '\n## Backend\n\n```text\n'; \
+		awk '{ sub("^github.com/erkanvatan/calculator-react-go/", ""); printf "%-29s %-20s %6s\n", $$1, $$2, $$3 }' \
+			docs/dist/backend.txt; \
+		printf '```\n\n## Frontend\n\n```text\n'; \
+		cat docs/dist/frontend/coverage.txt; \
+		printf '```\n'; \
+	} > docs/coverage.md
 
 docker:
 	docker build -t calculator-react-go .
