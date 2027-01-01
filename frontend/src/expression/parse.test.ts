@@ -23,7 +23,9 @@ describe('parse', () => {
     // Operations
     ['2 + 3', add(num(2), num(3))],
     ['2 - 3', subtract(num(2), num(3))],
+    ['2 − 3', subtract(num(2), num(3))],
     ['2 * 3', multiply(num(2), num(3))],
+    ['2 x 3', multiply(num(2), num(3))],
     ['2 × 3', multiply(num(2), num(3))],
     ['2 / 3', divide(num(2), num(3))],
     ['2 ÷ 3', divide(num(2), num(3))],
@@ -40,6 +42,7 @@ describe('parse', () => {
 
     // Minus before a plain number
     ['-2', num(-2)],
+    ['−2', num(-2)],
     ['-2 + 3', add(num(-2), num(3))],
     ['2 - -3', subtract(num(2), num(-3))],
     ['2 * -3', multiply(num(2), num(-3))],
@@ -58,9 +61,9 @@ describe('parse', () => {
     ['   ', 'Enter an expression'],
     ['2 $ 3', 'Unexpected character "$"'],
     ['1.2.3', '"1.2.3" is not a valid number'],
-    ['2 +', 'The expression is incomplete'],
-    ['-', 'The expression is incomplete'],
-    ['(', 'The expression is incomplete'],
+    ['2 +', 'Add a number after "+"'],
+    ['-', 'Add a number after "−"'],
+    ['(', 'Add a number after "("'],
     ['(2 + 3', 'Missing closing bracket'],
     ['((2)', 'Missing closing bracket'],
     ['2 + 3)', 'Missing opening bracket'],
@@ -68,12 +71,29 @@ describe('parse', () => {
     ['(2)(3)', 'Missing operator before "("'],
     ['2 3', 'Missing operator before "3"'],
     ['(2 3)', 'Missing operator before "3"'],
-    ['2 * / 3', 'Unexpected "/"'],
-    ['()', 'Unexpected ")"'],
-    [')', 'Unexpected ")"'],
-    ['+5', 'Unexpected "+"'],
+    ['2 * / 3', 'Add a number between "×" and "÷"'],
+    ['(2 + )', 'Add a number between "+" and ")"'],
+    ['()', 'Add a number inside the brackets'],
+    [')', 'Missing opening bracket'],
+    ['+5', 'Add a number before "+"'],
   ])('rejects "%s"', (text, message) => {
-    expect(() => parse(text)).toThrow(new ExpressionError(message))
+    expect(() => parse(text)).toThrow(
+      expect.objectContaining({ name: 'ExpressionError', message }),
+    )
+  })
+
+  test.each([
+    ['2 $ 3', { start: 2, end: 3 }],
+    // Something is missing here. A range with text in it would make typing replace that text.
+    ['2++3', { start: 2, end: 2 }],
+    ['1 + ()', { start: 5, end: 5 }],
+    ['2+3)', { start: 3, end: 3 }],
+    [')', { start: 0, end: 0 }],
+    ['2(3)', { start: 1, end: 1 }],
+    ['2 +', { start: 3, end: 3 }],
+    ['(2', { start: 2, end: 2 }],
+  ])('says where the problem in %s is', (text, range) => {
+    expect(() => parse(text)).toThrow(expect.objectContaining({ range }))
   })
 
   test('accepts 100 characters and rejects 101', () => {

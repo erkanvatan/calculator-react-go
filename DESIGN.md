@@ -92,14 +92,17 @@ Blue-grays, and one navy.
 
 Figtree for everything, served from the app. The answer uses digits of equal width.
 
-The answer shrinks to fit its box and never wraps. Where space is short, sizes step down: answer 88px or 72px,
-expression 28px, message 18px.
+The answer shrinks to fit its box and never wraps. Small gaps split its thousands, and an exponent is raised. A long
+expression shrinks too, down to 20px, and then its cut-off edge fades. Where space is short, sizes step
+down: answer 88px or 72px, expression 28px, message 18px. Operators and equals are 38px, because symbols are
+drawn smaller than digits.
 
 ## Layout
 
 - **Wide** (over 480px, landscape): a panel up to 1040 by 600px. The keypad takes up to 440px.
-- **Tall:** a 440px panel, with the answer above the keys. Keys get shorter on short screens, from 84px down to 52px.
-- **Phone** (up to 480px): the panel fills the screen and the keys sit at the bottom.
+- **Tall:** a 440px panel, with the answer above the keys. Key rows share the height that is left, from
+  84px down to 44px, so equals stays on screen.
+- **Phone** (up to 480px, or upright and up to 620px high): the panel fills the screen and the keys sit at the bottom.
 - Phones, either way up, use a gap of 8px and an inset of 16px.
 - The answer area keeps its height when empty, so nothing moves when an answer arrives.
 
@@ -110,13 +113,15 @@ Flat. No shadows. The panel stands out by color alone.
 ## Shapes
 
 Rounded corners: 28px on the panel, 16px on keys. One hairline, in the command color, divides the answer from the keys.
+A 2px line under the expression, in the same color, turns navy while the field has the focus.
 
 ## Components
 
 - **Keys:** darker on hover, darker again on press. Focus is a 3px navy ring, 2px outside the key. While the server
-  works, keys fade to half after 200ms.
-- **Expression:** a plain text field, right-aligned, no border. Its label is there for screen readers only.
-- **Message:** errors and the loading text sit right under the expression.
+  works, keys fade to half after 200ms, except clear, which stops the work.
+- **Expression:** a plain text field, right-aligned, with only the line under it. Its label is there for screen
+  readers only.
+- **Message:** errors and the loading text sit right under the expression. An error says what to do next.
 
 ## Do's and Don'ts
 

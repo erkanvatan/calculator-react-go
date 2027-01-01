@@ -2,6 +2,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ApiError, callOperation } from './client.ts'
 
 const fetchMock = vi.fn<typeof fetch>()
+const neverCancel = new AbortController().signal
+
+/** Never replies, and fails like fetch does once the signal aborts. */
+const failOnAbort = (signal: AbortSignal) =>
+  new Promise<Response>((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason))
+  })
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
@@ -17,7 +24,7 @@ describe('callOperation', () => {
   test('posts the operands as JSON and returns the result', async () => {
     fetchMock.mockResolvedValue(Response.json({ result: 5 }))
 
-    await expect(callOperation('add', 2, 3)).resolves.toBe(5)
+    await expect(callOperation('add', 2, 3, neverCancel)).resolves.toBe(5)
 
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
       '/api/v1/add',
@@ -32,7 +39,7 @@ describe('callOperation', () => {
   test('returns a result of 0', async () => {
     fetchMock.mockResolvedValue(Response.json({ result: 0 }))
 
-    await expect(callOperation('subtract', 2, 2)).resolves.toBe(0)
+    await expect(callOperation('subtract', 2, 2, neverCancel)).resolves.toBe(0)
   })
 
   test("reports the backend's message", async () => {
@@ -43,7 +50,7 @@ describe('callOperation', () => {
       ),
     )
 
-    await expect(callOperation('divide', 1, 0)).rejects.toThrow(
+    await expect(callOperation('divide', 1, 0, neverCancel)).rejects.toThrow(
       new ApiError('Cannot divide by zero'),
     )
   })
@@ -51,8 +58,8 @@ describe('callOperation', () => {
   test('reports a server that is down', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
 
-    await expect(callOperation('add', 2, 3)).rejects.toThrow(
-      new ApiError('Cannot reach the server'),
+    await expect(callOperation('add', 2, 3, neverCancel)).rejects.toThrow(
+      new ApiError('Cannot reach the server. Check your connection and try again.'),
     )
   })
 
@@ -68,9 +75,19 @@ describe('callOperation', () => {
   ])('rejects %s', async (_, response) => {
     fetchMock.mockResolvedValue(response)
 
-    await expect(callOperation('add', 2, 3)).rejects.toThrow(
-      new ApiError('The server sent an unexpected reply'),
+    await expect(callOperation('add', 2, 3, neverCancel)).rejects.toThrow(
+      new ApiError('The server sent an unexpected reply. Try again.'),
     )
+  })
+
+  test('stops waiting once cancelled, and does not blame the server', async () => {
+    const controller = new AbortController()
+    fetchMock.mockImplementation((_, init) => failOnAbort(init!.signal!))
+
+    const answer = callOperation('add', 2, 3, controller.signal)
+    controller.abort()
+
+    await expect(answer).rejects.toHaveProperty('name', 'AbortError')
   })
 
   describe('timeout', () => {
@@ -80,20 +97,17 @@ describe('callOperation', () => {
       const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
       fetchMock.mockImplementation((_, init) => reply(init!.signal!))
 
-      const answer = callOperation('add', 2, 3)
+      const answer = callOperation('add', 2, 3, neverCancel)
       controller.abort(new DOMException('Timed out', 'TimeoutError'))
 
-      await expect(answer).rejects.toThrow(new ApiError('The server took too long to respond'))
+      await expect(answer).rejects.toThrow(
+        new ApiError('The server took too long to respond. Try again.'),
+      )
       expect(timeout).toHaveBeenCalledExactlyOnceWith(5000)
     }
 
     test('stops waiting for a reply after 5 seconds', () =>
-      timeOutWhen(
-        (signal) =>
-          new Promise((_, reject) => {
-            signal.addEventListener('abort', () => reject(signal.reason))
-          }),
-      ))
+      timeOutWhen(failOnAbort))
 
     test('stops waiting for the rest of a reply', () =>
       timeOutWhen(async (signal) => {

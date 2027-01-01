@@ -40,12 +40,21 @@ and it is merged to `main`.
   - A simpler, more familiar look. Behavior stays the same. `DESIGN.md` has the rules.
   - Done when: it works in a real browser at desktop, tablet and phone sizes, down to 320px.
 
+- [x] **Fix what the design critique found.** `feat/calculator-critique-fixes`
+  - Carry on from an answer, `=` on the keyboard, cancel, undo a clear, exact whole numbers, clearer errors, long
+    expressions, and key rows that fit short screens. `AGENTS.md` and `DESIGN.md` have the rules.
+  - A plain favicon in the calculator's colors, until slice 8 makes the logo.
+  - Done when: every finding is fixed in a real browser, from 1440px down to 320px.
+
 - [ ] **5. Backend: power, square root, percentage.** `feat/backend-advanced-operations`
   - Tests: normal values, `0 ^ 0`, zero to a negative power, no real answer, overflow, root of a negative.
   - Done when: all three endpoints match the API table in `AGENTS.md`.
 
 - [ ] **6. Frontend: power, square root, percentage.** `feat/frontend-advanced-operations`
   - Add `^`, `%` and `sqrt( )` to the parser, the API calls and the keypad.
+  - An answer below zero needs brackets before `^`: after `−3`, typing `^2` must give `9`, not `−9`. `sqrt(` must start
+    again after an answer. Both belong in `continueFrom.ts`.
+  - A sixth key row fits all common phones, but not a 568 by 320 screen. Check that one.
   - Tests: every row of the expression table in `AGENTS.md`, plus nested `sqrt( )`.
   - Done when: every row of that table gives its answer in a real browser.
 
@@ -56,7 +65,7 @@ and it is merged to `main`.
 
 - [ ] **8. Logo.** `feat/logo`
   - Run `/logo-design` first. Make one SVG logo that fits the look of the calculator screen.
-  - Use it as the favicon, in place of the Vite default. Keep it readable at 16px, on light and dark browser tabs.
+  - Use it as the favicon, in place of the plain one. Keep it readable at 16px, on light and dark browser tabs.
   - Done when: the browser tab shows the logo, both in `make dev` and in the Docker container.
 
 - [ ] **9. README.** `docs/readme`

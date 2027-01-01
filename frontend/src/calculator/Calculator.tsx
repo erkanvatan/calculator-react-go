@@ -1,26 +1,30 @@
 import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
   type CSSProperties,
-  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
   type SubmitEvent,
 } from 'react'
 import { flushSync } from 'react-dom'
 import { ApiError } from '../api/client.ts'
-import { ExpressionError } from '../expression/errors.ts'
+import { ExpressionError, type Range } from '../expression/errors.ts'
 import { parse } from '../expression/parse.ts'
+import { toKeySymbols } from '../expression/symbols.ts'
+import { Answer } from './Answer.tsx'
 import './calculator.css'
+import { continueFrom } from './continueFrom.ts'
 import { evaluate } from './evaluate.ts'
-import { formatResult } from './formatResult.ts'
 
 type Outcome =
   | { kind: 'none' }
-  | { kind: 'loading' }
-  | { kind: 'result'; text: string }
-  | { kind: 'error'; message: string }
+  | { kind: 'loading'; calls: AbortController }
+  | { kind: 'result'; value: number }
+  | { kind: 'error'; message: string; inExpression: boolean }
 
 type Key = {
   /** What the key types, unless it has an action. */
@@ -44,7 +48,7 @@ const KEYS: Key[] = [
   { text: '4' },
   { text: '5' },
   { text: '6' },
-  { text: '-', name: 'Subtract', face: '−' },
+  { text: '−', name: 'Subtract' },
   { text: '1' },
   { text: '2' },
   { text: '3' },
@@ -58,40 +62,81 @@ const KEYS: Key[] = [
 export function Calculator() {
   const [text, setText] = useState('')
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'none' })
+  const [attempt, setAttempt] = useState(0)
   const input = useRef<HTMLInputElement>(null)
+  const clearedText = useRef('')
   const loading = outcome.kind === 'loading'
+  const failed = outcome.kind === 'error'
+
+  function focusInput() {
+    input.current!.focus({ preventScroll: true })
+  }
 
   /** Drops the old outcome too, so an answer never sits under a different expression. */
   function edit(newText: string) {
     setText(newText)
     setOutcome({ kind: 'none' })
+    clearedText.current = ''
   }
 
-  async function submit(event: SubmitEvent) {
-    event.preventDefault()
+  async function submit() {
     if (loading) {
       return
     }
-    setOutcome({ kind: 'loading' })
-    try {
-      const answer = await evaluate(parse(text))
-      setOutcome({ kind: 'result', text: formatResult(answer) })
-    } catch (error) {
-      const isForUser = error instanceof ExpressionError || error instanceof ApiError
-      setOutcome({ kind: 'error', message: isForUser ? error.message : 'Something went wrong' })
+    if (text.trim() === '') {
+      focusInput()
+      return
     }
+    const calls = new AbortController()
+    setAttempt(attempt + 1)
+    setOutcome({ kind: 'loading', calls })
+    try {
+      const value = await evaluate(parse(text), calls.signal)
+      setOutcome({ kind: 'result', value })
+      // The next key comes after the answer, even if the last edit was in the middle.
+      select({ start: text.length, end: text.length })
+    } catch (error) {
+      if (!calls.signal.aborted) {
+        showError(error)
+      }
+    }
+  }
+
+  function showError(error: unknown) {
+    const inExpression = error instanceof ExpressionError
+    const isForUser = inExpression || error instanceof ApiError
+    const message = isForUser ? error.message : 'Something went wrong'
+    setOutcome({ kind: 'error', message, inExpression })
+    if (inExpression && error.range !== undefined) {
+      // A selection only shows in a field that has the focus.
+      focusInput()
+      select(error.range)
+    }
+  }
+
+  /** Stops the calls if there are any, and keeps the expression. If not, empties the field. */
+  function cancelOrClear() {
+    if (outcome.kind === 'loading') {
+      outcome.calls.abort()
+      setOutcome({ kind: 'none' })
+      return
+    }
+    const lastText = text || clearedText.current
+    edit('')
+    clearedText.current = lastText
   }
 
   function press(key: Key) {
-    if (loading) {
+    if (key.action === 'clear') {
+      cancelOrClear()
+    } else if (loading) {
       return
-    }
-    if (key.action === undefined) {
-      replaceSelection(key.text)
+    } else if (key.action === undefined) {
+      if (!typeAfterAnswer(key.text)) {
+        replaceSelection(key.text)
+      }
     } else if (key.action === 'backspace') {
       backspace()
-    } else if (key.action === 'clear') {
-      edit('')
     }
   }
 
@@ -105,69 +150,137 @@ export function Calculator() {
   }
 
   /** Types at the cursor if nothing is selected. */
-  function replaceSelection(newText: string) {
+  function replaceSelection(added: string) {
     const field = input.current!
     const start = field.selectionStart!
-    editAtCursor(
-      text.slice(0, start) + newText + text.slice(field.selectionEnd!),
-      start + newText.length,
-    )
+    const newText = text.slice(0, start) + added + text.slice(field.selectionEnd!)
+    editAtCursor(newText, start + added.length)
   }
 
   function editAtCursor(newText: string, cursor: number) {
-    const field = input.current!
     // React moves the cursor to the end when it changes the field, so wait for that, then move it.
     flushSync(() => edit(newText))
-    field.setSelectionRange(cursor, cursor)
-    scrollToCursor(field)
+    select({ start: cursor, end: cursor })
   }
 
-  /** Shows typed and pasted operators the way the keys do. */
   function type({ target }: ChangeEvent<HTMLInputElement>) {
-    const newText = target.value.replaceAll('*', '×').replaceAll('/', '÷')
+    const newText = clean(target.value)
     if (newText === target.value) {
       edit(newText)
     } else {
-      editAtCursor(newText, target.selectionStart!)
+      editAtCursor(newText, Math.min(target.selectionStart!, newText.length))
     }
+  }
+
+  /** Returns false if this is not typing right after an answer, and leaves it to the caller. */
+  function typeAfterAnswer(added: string): boolean {
+    // With a selection, the start is before the end of the text.
+    if (outcome.kind !== 'result' || input.current!.selectionStart !== text.length) {
+      return false
+    }
+    // A space alone does not say yet whether to carry on or to start again.
+    if (added.trim() !== '') {
+      const newText = continueFrom(text, outcome.value, added)
+      editAtCursor(newText, newText.length)
+    }
+    return true
+  }
+
+  function select({ start, end }: Range) {
+    const field = input.current!
+    field.setSelectionRange(start, end)
+    scrollToSelection(field)
+  }
+
+  function submitForm(event: SubmitEvent) {
+    event.preventDefault()
+    void submit()
   }
 
   /** Lets people switch between tapping and typing. */
   function keepFocusInInput(event: MouseEvent) {
     event.preventDefault()
-    input.current!.focus({ preventScroll: true })
+    focusInput()
   }
 
-  function clearOnEscape(event: KeyboardEvent) {
-    if (event.key === 'Escape' && !loading) {
-      edit('')
+  /** A click on empty space keeps the cursor in the input. Selecting the answer to copy it does not. */
+  function focusUnlessSelecting() {
+    if (getSelection()?.isCollapsed) {
+      focusInput()
     }
   }
 
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    const focused = document.activeElement
+    if (event.key === 'Escape') {
+      cancelOrClear()
+    } else if (event.ctrlKey || event.metaKey || event.altKey) {
+      const isUndo = event.key.toLowerCase() === 'z' && !event.shiftKey && !event.altKey
+      // The browser cannot undo a clear, because a script did it.
+      if (isUndo && text === '' && clearedText.current !== '') {
+        event.preventDefault()
+        edit(clearedText.current)
+      }
+    } else if (event.key === '=' || (event.key === 'Enter' && focused === document.body)) {
+      event.preventDefault()
+      void submit()
+    } else if (/^([^ ]|Backspace)$/.test(event.key) && focused !== input.current) {
+      // The browser types into whatever has the focus once this returns.
+      focusInput()
+    }
+  })
+
+  const onBeforeInput = useEffectEvent((event: InputEvent) => {
+    if (event.data && typeAfterAnswer(clean(event.data))) {
+      event.preventDefault()
+    }
+  })
+
+  useEffect(() => {
+    const field = input.current!
+    // On the document, so typing works wherever the focus is.
+    document.addEventListener('keydown', onKeyDown)
+    // Not the React prop, which is a different event: it does not see every paste.
+    field.addEventListener('beforeinput', onBeforeInput)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      field.removeEventListener('beforeinput', onBeforeInput)
+    }
+  }, [])
+
+  useLayoutEffect(() => markCutEdges(input.current!), [text])
+
   return (
     <main className="page">
-      <form className="calculator" onSubmit={submit} onKeyDown={clearOnEscape} aria-busy={loading}>
-        <div className="screen">
+      <form className="calculator" onSubmit={submitForm} aria-busy={loading}>
+        <div className="screen" onClick={focusUnlessSelecting}>
           <h1 className="title">Calculator</h1>
           <label className="visually-hidden" htmlFor="expression">
             Expression
           </label>
-          <input
-            ref={input}
-            id="expression"
-            className="expression"
-            placeholder="Type or tap a sum"
-            value={text}
-            onChange={type}
-            readOnly={loading}
-            // The keypad is the phone keyboard.
-            inputMode="none"
-            autoComplete="off"
-            spellCheck={false}
-            autoFocus
-          />
-          <output className="outcome" htmlFor="expression">
-            <OutcomeText outcome={outcome} />
+          <div className="field">
+            <input
+              ref={input}
+              id="expression"
+              className="expression"
+              style={{ '--length': Math.max(1, text.length) } as CSSProperties}
+              placeholder="Try (2 + 3) × 4"
+              value={text}
+              onChange={type}
+              onScroll={(event) => markCutEdges(event.currentTarget)}
+              readOnly={loading}
+              aria-invalid={failed && outcome.inExpression}
+              aria-describedby={failed ? 'outcome' : undefined}
+              // The keypad is the phone keyboard.
+              inputMode="none"
+              autoComplete="off"
+              spellCheck={false}
+              autoFocus
+            />
+          </div>
+          <output id="outcome" className="outcome" htmlFor="expression">
+            {/* A new key each time, so the same error twice is shown and announced twice. */}
+            <OutcomeText key={attempt} outcome={outcome} />
           </output>
         </div>
         <div className="keypad" onMouseDown={keepFocusInInput}>
@@ -178,7 +291,7 @@ export function Calculator() {
               className={`key ${keyStyle(key)}`}
               aria-label={key.name}
               // Not `disabled`, which would drop the focus of someone who tabs to the keys.
-              aria-disabled={loading}
+              aria-disabled={loading && key.action !== 'clear'}
               onClick={() => press(key)}
             >
               {key.face ?? key.text}
@@ -190,22 +303,39 @@ export function Calculator() {
   )
 }
 
-/** Chrome does this for real typing, but not for text that a script puts in. */
-function scrollToCursor(field: HTMLInputElement) {
+/** Pasted sums often end in "=", which is what submitting is for. */
+function clean(typed: string): string {
+  return toKeySymbols(typed).replace(/=\s*$/, '')
+}
+
+/** Chrome does this for real typing, but not for text or a selection that a script puts in. */
+function scrollToSelection(field: HTMLInputElement) {
   if (field.scrollWidth <= field.clientWidth) {
     return
   }
   const canvas = document.createElement('canvas').getContext('2d')!
   canvas.font = getComputedStyle(field).font
-  const cursor = canvas.measureText(field.value.slice(0, field.selectionStart!)).width
-  field.scrollLeft = Math.min(cursor, Math.max(field.scrollLeft, cursor - field.clientWidth))
+  const widthUpTo = (end: number) => canvas.measureText(field.value.slice(0, end)).width
+  const start = widthUpTo(field.selectionStart!)
+  const end = widthUpTo(field.selectionEnd!)
+  field.scrollLeft = Math.min(start, Math.max(field.scrollLeft, end - field.clientWidth))
+}
+
+/** Tells the CSS which edges to fade, to show that there is more text there. */
+function markCutEdges(field: HTMLInputElement) {
+  const hiddenRight = field.scrollWidth - field.clientWidth - field.scrollLeft
+  field.toggleAttribute('data-cut-left', field.scrollLeft > 1)
+  field.toggleAttribute('data-cut-right', hiddenRight > 1)
 }
 
 function keyStyle({ text, action }: Key): string {
   if (action === 'submit') {
     return 'key-equals'
   }
-  return /[\d.]/.test(text) ? '' : 'key-command'
+  if (/[\d.]/.test(text)) {
+    return ''
+  }
+  return '÷×−+'.includes(text) ? 'key-command key-operator' : 'key-command'
 }
 
 function OutcomeText({ outcome }: { outcome: Outcome }) {
@@ -217,11 +347,7 @@ function OutcomeText({ outcome }: { outcome: Outcome }) {
     case 'error':
       return <span className="error">{outcome.message}</span>
     case 'result':
-      return (
-        <span className="result" style={{ '--length': outcome.text.length } as CSSProperties}>
-          {outcome.text}
-        </span>
-      )
+      return <Answer value={outcome.value} />
   }
 }
 

@@ -13,6 +13,8 @@ function fakeBackend(...replies: Response[]) {
   return calls
 }
 
+const neverCancel = new AbortController().signal
+
 const result = (value: number) => Response.json({ result: value })
 
 afterEach(() => {
@@ -23,7 +25,7 @@ describe('evaluate', () => {
   test('multiplies before it adds', async () => {
     const calls = fakeBackend(result(12), result(14))
 
-    await expect(evaluate(parse('2 + 3 * 4'))).resolves.toBe(14)
+    await expect(evaluate(parse('2 + 3 * 4'), neverCancel)).resolves.toBe(14)
 
     expect(calls).toEqual([
       ['/api/v1/multiply', { a: 3, b: 4 }],
@@ -34,7 +36,7 @@ describe('evaluate', () => {
   test('works from left to right', async () => {
     const calls = fakeBackend(result(5), result(3))
 
-    await expect(evaluate(parse('8 - 3 - 2'))).resolves.toBe(3)
+    await expect(evaluate(parse('8 - 3 - 2'), neverCancel)).resolves.toBe(3)
 
     expect(calls).toEqual([
       ['/api/v1/subtract', { a: 8, b: 3 }],
@@ -45,7 +47,7 @@ describe('evaluate', () => {
   test('calls the left side before the right', async () => {
     const calls = fakeBackend(result(3), result(7), result(21))
 
-    await expect(evaluate(parse('(1 + 2) * (3 + 4)'))).resolves.toBe(21)
+    await expect(evaluate(parse('(1 + 2) * (3 + 4)'), neverCancel)).resolves.toBe(21)
 
     expect(calls).toEqual([
       ['/api/v1/add', { a: 1, b: 2 }],
@@ -57,7 +59,7 @@ describe('evaluate', () => {
   test('subtracts from 0 for a minus before brackets', async () => {
     const calls = fakeBackend(result(-2))
 
-    await expect(evaluate(parse('-(2)'))).resolves.toBe(-2)
+    await expect(evaluate(parse('-(2)'), neverCancel)).resolves.toBe(-2)
 
     expect(calls).toEqual([['/api/v1/subtract', { a: 0, b: 2 }]])
   })
@@ -69,7 +71,7 @@ describe('evaluate', () => {
   ])('makes no calls for %s', async (text, want) => {
     const calls = fakeBackend()
 
-    await expect(evaluate(parse(text))).resolves.toBe(want)
+    await expect(evaluate(parse(text), neverCancel)).resolves.toBe(want)
 
     expect(calls).toEqual([])
   })
@@ -83,7 +85,7 @@ describe('evaluate', () => {
       ),
     )
 
-    await expect(evaluate(parse('1 / 0 + 2 * 3'))).rejects.toThrow(
+    await expect(evaluate(parse('1 / 0 + 2 * 3'), neverCancel)).rejects.toThrow(
       new ApiError('Cannot divide by zero'),
     )
 

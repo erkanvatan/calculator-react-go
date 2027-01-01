@@ -24,7 +24,6 @@
 
   --inset: 32px;
   --gap: 12px;
-  --key-height: clamp(52px, 10.5dvh, 84px);
   --expression-size: 28px;
   --answer-size: 88px;
   --message-size: 18px;
@@ -53,9 +52,12 @@ body {
 }
 
 .calculator {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   max-width: 440px;
+  /* The keys get shorter before the panel gets taller than the window. */
+  max-height: calc(100dvh - 48px);
   border-radius: 28px;
   background: var(--panel);
 }
@@ -64,6 +66,7 @@ body {
   /* The answer sizes itself to this box. */
   container-type: inline-size;
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   padding: var(--inset) var(--inset) 0;
 }
@@ -84,10 +87,21 @@ body {
   white-space: nowrap;
 }
 
-.expression {
-  width: 100%;
-  min-height: 44px;
+/* Holds the line, so that the fade on a cut-off expression does not reach it. */
+.field {
   margin-top: auto;
+  border-bottom: 2px solid var(--command);
+}
+
+.field:focus-within {
+  border-color: var(--navy);
+}
+
+.expression {
+  display: block;
+  width: 100%;
+  /* Does not follow the font size, so nothing moves when a long expression gets smaller. */
+  height: max(44px, 1.4 * var(--expression-size));
   padding: 0;
   border: 0;
   outline: none;
@@ -95,7 +109,8 @@ body {
   color: var(--muted);
   caret-color: var(--navy);
   font: inherit;
-  font-size: var(--expression-size);
+  /* 0.6em is about as wide as a digit, so a long expression shrinks before it is cut off. */
+  font-size: clamp(20px, 100cqi / (0.6 * var(--length)), var(--expression-size));
   line-height: 1.4;
   text-align: right;
 }
@@ -105,9 +120,31 @@ body {
   opacity: 1;
 }
 
+/* Fades only part of the way, so the cursor still shows at the edge. */
+.expression[data-cut-left],
+.expression[data-cut-right] {
+  --faded: rgb(0 0 0 / 0.2);
+  mask-image: linear-gradient(
+    to right,
+    var(--left, #000),
+    #000 32px,
+    #000 calc(100% - 32px),
+    var(--right, #000)
+  );
+}
+
+.expression[data-cut-left] {
+  --left: var(--faded);
+}
+
+.expression[data-cut-right] {
+  --right: var(--faded);
+}
+
 /* As tall as a full-size answer, so nothing moves when one arrives. Only a very long error needs more. */
 .outcome {
-  min-height: calc(1.1 * var(--answer-size));
+  min-height: calc(8px + 1.1 * var(--answer-size));
+  padding-top: 8px;
   text-align: right;
 }
 
@@ -120,10 +157,24 @@ body {
   white-space: nowrap;
 }
 
+/* Margins and not spaces, so a copied answer has none. */
+.group + .group {
+  margin-left: 0.18em;
+}
+
+/* Only there for copied text and screen readers. */
+.caret {
+  font-size: 0;
+}
+
+.result sup {
+  font-size: 0.6em;
+  line-height: 0;
+}
+
 .error,
 .loading {
   display: block;
-  padding-top: 8px;
   font-size: var(--message-size);
   line-height: 1.4;
 }
@@ -132,6 +183,8 @@ body {
   color: var(--error);
   font-weight: 500;
   overflow-wrap: anywhere;
+  /* Shows that something happened when the same error comes back. */
+  animation: appear 150ms ease-out;
 }
 
 /* Most answers are quick. Waiting first keeps this from flashing. */
@@ -149,8 +202,9 @@ body {
 .keypad {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  grid-auto-rows: var(--key-height);
+  grid-auto-rows: minmax(44px, 84px);
   gap: var(--gap);
+  min-height: 0;
   padding: 24px var(--inset) var(--inset);
 }
 
@@ -189,6 +243,12 @@ body {
   color: var(--panel);
 }
 
+/* Symbols are drawn smaller than digits. */
+.key-operator,
+.key-equals {
+  font-size: 38px;
+}
+
 @media (hover: hover) {
   .key:hover {
     background: var(--fill-hover);
@@ -223,8 +283,10 @@ body {
   stroke-linecap: round;
 }
 
-/* Phones, either way up, or a page zoomed far in. */
-@media (max-width: 480px), (orientation: landscape) and (max-height: 520px) {
+/* Phones, either way up, or a small window, or a page zoomed far in. */
+@media (max-width: 480px),
+  (orientation: portrait) and (max-height: 620px),
+  (orientation: landscape) and (max-height: 520px) {
   :root {
     --inset: 16px;
     --gap: 8px;
@@ -232,8 +294,8 @@ body {
   }
 }
 
-/* Upright phones: the panel is the whole screen, with the keys at the bottom, near the thumb. */
-@media (max-width: 480px) {
+/* The same, but only upright: the panel is the whole screen, with the keys at the bottom, near the thumb. */
+@media (max-width: 480px), (orientation: portrait) and (max-height: 620px) {
   body {
     background: var(--panel);
   }
@@ -243,13 +305,25 @@ body {
   }
 
   .calculator {
-    grid-template-rows: 1fr auto;
-    min-height: 100dvh;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
     border-radius: 0;
   }
 
   .title {
     margin-bottom: 24px;
+  }
+}
+
+/* A small phone with the browser bars showing. */
+@media (max-width: 480px) and (max-height: 500px) {
+  .title {
+    margin-bottom: 0;
+  }
+
+  .keypad {
+    padding-top: 12px;
   }
 }
 
@@ -260,6 +334,8 @@ body {
   }
 
   .calculator {
+    display: grid;
+    max-height: none;
     grid-template-columns: minmax(0, 1fr) minmax(0, min(440px, 50%));
     max-width: 1040px;
     min-height: min(600px, 100dvh - 16px);
@@ -271,6 +347,7 @@ body {
 
   .keypad {
     grid-auto-rows: minmax(44px, 1fr);
+    min-height: auto;
     padding: var(--inset);
     border-left: 1px solid var(--command);
   }

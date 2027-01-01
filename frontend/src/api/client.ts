@@ -11,8 +11,13 @@ export class ApiError extends Error {
 type Reply = { result?: unknown; error?: { message?: unknown } | null } | null
 
 /** Asks the backend for one operation. Throws an ApiError if it gives no result. */
-export async function callOperation(operation: Operation, a: number, b: number): Promise<number> {
-  const signal = AbortSignal.timeout(TIMEOUT_MS)
+export async function callOperation(
+  operation: Operation,
+  a: number,
+  b: number,
+  cancel: AbortSignal,
+): Promise<number> {
+  const timeout = AbortSignal.timeout(TIMEOUT_MS)
   let ok: boolean
   let reply: Reply
   try {
@@ -20,20 +25,23 @@ export async function callOperation(operation: Operation, a: number, b: number):
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ a, b }),
-      signal,
+      signal: AbortSignal.any([cancel, timeout]),
     })
     ok = response.ok
     reply = await response.json()
   } catch (error) {
+    cancel.throwIfAborted()
     // Ask the signal, not the error: browsers disagree on the error for a timeout
     // while the body is still arriving.
-    if (signal.aborted) {
-      throw new ApiError('The server took too long to respond', { cause: error })
+    if (timeout.aborted) {
+      throw new ApiError('The server took too long to respond. Try again.', { cause: error })
     }
     if (error instanceof SyntaxError) {
       throw unexpectedReply(error)
     }
-    throw new ApiError('Cannot reach the server', { cause: error })
+    throw new ApiError('Cannot reach the server. Check your connection and try again.', {
+      cause: error,
+    })
   }
 
   if (ok && typeof reply?.result === 'number') {
@@ -46,5 +54,5 @@ export async function callOperation(operation: Operation, a: number, b: number):
 }
 
 function unexpectedReply(cause: unknown): ApiError {
-  return new ApiError('The server sent an unexpected reply', { cause })
+  return new ApiError('The server sent an unexpected reply. Try again.', { cause })
 }

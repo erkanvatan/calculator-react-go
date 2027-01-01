@@ -110,13 +110,22 @@ From loosest to tightest:
 - Run calls one at a time, left side first. Stop at the first error. Never show a partial answer.
 - An expression that is only a number needs no call.
 - Lock the input and the keys while calls run. This also blocks a second submit.
+  Escape and `C` still work: they stop the calls and keep the expression.
 - Changing the expression removes the old answer or error.
+- Typing right after an answer works like other calculators. An operator carries on from the answer. A number or `(`
+  starts again. If the screen cannot show the whole answer, the old expression goes in brackets, so no digits are lost.
+  A moved cursor or Backspace edits the old expression.
 - Each call times out after 5 seconds.
 - Show the backend's `message` for API errors. Show a plain message when the server is down or the reply is not JSON.
-- Keep the expression on screen after an error, so the user can fix it.
-- Round only the final answer, to 12 significant digits, only for display.
-- Buttons and keyboard both work. Enter submits. Escape clears.
-- A typed or pasted `*` shows as `×`, and `/` shows as `÷`, like the keys.
+- Keep the expression on screen after an error, so the user can fix it. A syntax error selects a wrong character,
+  or puts the cursor where something is missing.
+- Submitting an empty expression does nothing.
+- Round only the final answer, to 12 significant digits, only for display. Never round away whole digits.
+  Past 2^53 a float64 is not exact, so show a power of ten, like `1.21932097668 × 10^16`.
+- Buttons and keyboard both work. Enter and `=` submit. Escape clears, and Ctrl+Z right after that brings the text back.
+- Typing works wherever the focus is on the page.
+- Typed and pasted symbols show like the keys: `*` and `x` as `×`, `/` as `÷`, `-` as `−`. A pasted `=` at the end
+  is dropped.
 - The input has a label. Results and errors are announced to screen readers.
 - Usable at 320px wide, with touch targets of at least 44px. The input does not open the phone keyboard.
 

@@ -1,5 +1,6 @@
-import { ExpressionError } from './errors.ts'
-import { tokenize } from './tokenize.ts'
+import { ExpressionError, type Range } from './errors.ts'
+import { toKeySymbols } from './symbols.ts'
+import { tokenize, type Token } from './tokenize.ts'
 
 /** Named after the API endpoints. */
 export type Operation = 'add' | 'subtract' | 'multiply' | 'divide'
@@ -12,13 +13,11 @@ const MAX_LENGTH = 100
 
 const SUM_OPERATIONS = new Map<string, Operation>([
   ['+', 'add'],
-  ['-', 'subtract'],
+  ['−', 'subtract'],
 ])
 
 const PRODUCT_OPERATIONS = new Map<string, Operation>([
-  ['*', 'multiply'],
   ['×', 'multiply'],
-  ['/', 'divide'],
   ['÷', 'divide'],
 ])
 
@@ -31,11 +30,12 @@ export function parse(text: string): Expression {
   if (text.length > MAX_LENGTH) {
     throw new ExpressionError(`Expression is too long (${MAX_LENGTH} characters at most)`)
   }
-  const tokens = tokenize(text)
+  const tokens = tokenize(toKeySymbols(text))
   if (tokens.length === 0) {
     throw new ExpressionError('Enter an expression')
   }
   let position = 0
+  const atEnd = cursorAt(text.length)
 
   function parseSum(): Expression {
     return parseLeftToRight(SUM_OPERATIONS, parseProduct)
@@ -61,7 +61,7 @@ export function parse(text: string): Expression {
   }
 
   function parseUnary(): Expression {
-    if (tokens[position]?.text !== '-') {
+    if (tokens[position]?.text !== '−') {
       return parsePrimary()
     }
     position++
@@ -83,7 +83,7 @@ export function parse(text: string): Expression {
   function parsePrimary(): Expression {
     const token = tokens[position]
     if (token === undefined) {
-      throw new ExpressionError('The expression is incomplete')
+      throw new ExpressionError(`Add a number after "${tokens[position - 1].text}"`, atEnd)
     }
     position++
     if (token.kind === 'number') {
@@ -92,7 +92,7 @@ export function parse(text: string): Expression {
     if (token.text === '(') {
       const inner = parseSum()
       if (tokens[position] === undefined) {
-        throw new ExpressionError('Missing closing bracket')
+        throw new ExpressionError('Missing closing bracket', atEnd)
       }
       if (tokens[position].text !== ')') {
         throw missingOperator()
@@ -100,19 +100,44 @@ export function parse(text: string): Expression {
       position++
       return inner
     }
-    throw new ExpressionError(`Unexpected "${token.text}"`)
+    throw missingNumber(tokens[position - 2], token)
   }
 
   function missingOperator(): ExpressionError {
-    return new ExpressionError(`Missing operator before "${tokens[position].text}"`)
+    const { text, start } = tokens[position]
+    return new ExpressionError(`Missing operator before "${text}"`, cursorAt(start))
   }
 
   const expression = parseSum()
   if (tokens[position]?.text === ')') {
-    throw new ExpressionError('Missing opening bracket')
+    throw missingOpeningBracket(tokens[position])
   }
   if (position < tokens.length) {
     throw missingOperator()
   }
   return expression
+}
+
+function missingNumber(before: Token | undefined, token: Token): ExpressionError {
+  if (before === undefined) {
+    return token.text === ')'
+      ? missingOpeningBracket(token)
+      : new ExpressionError(`Add a number before "${token.text}"`, cursorAt(token.start))
+  }
+  if (before.text === '(' && token.text === ')') {
+    return new ExpressionError('Add a number inside the brackets', cursorAt(token.start))
+  }
+  return new ExpressionError(
+    `Add a number between "${before.text}" and "${token.text}"`,
+    cursorAt(token.start),
+  )
+}
+
+function missingOpeningBracket(token: Token): ExpressionError {
+  return new ExpressionError('Missing opening bracket', cursorAt(token.start))
+}
+
+/** Selects nothing, because what is missing must not replace what is there. */
+function cursorAt(position: number): Range {
+  return { start: position, end: position }
 }

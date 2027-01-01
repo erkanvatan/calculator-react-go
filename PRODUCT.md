@@ -32,7 +32,8 @@ One screen. People type on a keyboard or press the keys on screen, often both in
 - Works today: add, subtract, multiply, divide, brackets, negative numbers.
 - Planned, not built: power, square root, percentage. The layout must have room for their keys.
 - Out of scope: history, memory keys, accounts, scientific functions beyond the list above.
-- An expression has at most 100 characters. An answer has at most 12 significant digits.
+- An expression has at most 100 characters. An answer has at most 12 significant digits, or all its whole
+  digits if there are more.
 - An error keeps the expression on screen. A partial answer never shows.
 - The redesign may change the look and how the screen works. `AGENTS.md` and the tests change with it.
 - Frontend: React, TypeScript, plain CSS. No new dependency when a few lines will do.
@@ -56,4 +57,4 @@ None. There are no users, quotes or numbers to show. Do not invent any.
 
 - The input has a label. Results and errors are announced to screen readers.
 - Usable at 320px wide. Touch targets are at least 44px. The input does not open the phone keyboard.
-- Everything works from the keyboard. Enter submits and Escape clears.
+- Everything works from the keyboard. Enter and `=` submit, and Escape clears.

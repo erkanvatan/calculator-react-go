@@ -61,7 +61,7 @@ describe('buttons', () => {
     await press('Open bracket', '7', 'Subtract', '8', 'Close bracket', 'Divide', '9')
     await press('Multiply', 'Decimal point', '5', 'Add', '1', '6', '0', 'Equals')
 
-    expect(input().value).toBe('(7-8)÷9×.5+160')
+    expect(input().value).toBe('(7−8)÷9×.5+160')
     await vi.waitFor(() => expect(outcome()).toBe('1'))
   })
 
@@ -167,10 +167,10 @@ describe('keyboard', () => {
     await vi.waitFor(() => expect(outcome()).toBe('0.3'))
   })
 
-  test('shows * and / as the symbols on the keys', async () => {
-    await user.keyboard('8*6/4')
+  test('shows typed operators as the symbols on the keys', async () => {
+    await user.keyboard('8*6/4-3x2')
 
-    expect(input().value).toBe('8×6÷4')
+    expect(input().value).toBe('8×6÷4−3×2')
   })
 
   test('leaves the cursor after a symbol typed in the middle', async () => {
@@ -184,9 +184,60 @@ describe('keyboard', () => {
   })
 
   test('shows the same symbols in pasted text', async () => {
-    await user.paste('2*3/4')
+    await user.paste('2*3/4–1')
 
-    expect(input().value).toBe('2×3÷4')
+    expect(input().value).toBe('2×3÷4−1')
+  })
+
+  test('= submits, like the key on screen', async () => {
+    fetchMock.mockResolvedValueOnce(result(4))
+
+    await user.keyboard('2+2=')
+
+    await vi.waitFor(() => expect(outcome()).toBe('4'))
+    expect(input().value).toBe('2+2')
+  })
+
+  test('drops the = at the end of pasted text', async () => {
+    await user.paste('2+2 = ')
+
+    expect(input().value).toBe('2+2 ')
+  })
+
+  test('typing works after a click elsewhere or with the focus on a key', async () => {
+    await user.click(document.body)
+    await user.keyboard('5+')
+    screen.getByRole('button', { name: '7' }).focus()
+    await user.keyboard('8')
+
+    expect(input().value).toBe('5+8')
+  })
+
+  test('Space and Enter still press the key that has the focus', async () => {
+    screen.getByRole('button', { name: '7' }).focus()
+
+    await user.keyboard(' {Enter}')
+
+    expect(input().value).toBe('77')
+    expect(document.activeElement).not.toBe(input())
+  })
+
+  test('a click on empty space brings the focus back', async () => {
+    input().blur()
+
+    await user.click(screen.getByRole('status'))
+
+    expect(document.activeElement).toBe(input())
+  })
+
+  test.each(['{Escape}', 'Clear'])('Ctrl+Z brings back the text after %s', async (how) => {
+    await user.keyboard('2+3')
+    await (how === 'Clear' ? press(how) : user.keyboard(how))
+    expect(input().value).toBe('')
+
+    await user.keyboard('{Control>}z{/Control}')
+
+    expect(input().value).toBe('2+3')
   })
 
   test('Escape clears', async () => {
@@ -213,11 +264,111 @@ test('drops the old answer when the expression changes', async () => {
   expect(outcome()).toBe('')
 })
 
+describe('typing after an answer', () => {
+  const solve = async (text: string, answer: number) => {
+    fetchMock.mockResolvedValueOnce(result(answer))
+    await user.keyboard(`${text}{Enter}`)
+    await vi.waitFor(() => expect(outcome()).not.toMatch(/^(Calculating…)?$/))
+  }
+
+  test.each([
+    ['an operator carries on from it', '2+3', 5, '*4', '5×4'],
+    ['so does an operator after a space', '2+3', 5, ' * 4', '5× 4'],
+    ['a negative answer works too', '2-5', -3, '+1', '−3+1'],
+    ['a number starts again', '2+3', 5, '7+1', '7+1'],
+    ['so does a number after a space', '2+3', 5, ' 7', '7'],
+    ['a bracket starts again', '2+3', 5, '(1', '(1'],
+    ['a rounded answer keeps its digits', '1/3', 1 / 3, '*3', '(1÷3)×3'],
+    ['so does one that is too big to type', '9*9', 1e21, '/2', '(9×9)÷2'],
+    ['Backspace edits the old expression', '2+3', 5, '{Backspace}4', '2+4'],
+  ])('%s', async (_, before, answer, typed, want) => {
+    await solve(before, answer)
+
+    await user.keyboard(typed)
+
+    expect(input().value).toBe(want)
+    expect(input().selectionStart).toBe(want.length)
+    expect(outcome()).toBe('')
+  })
+
+  test('works with the keys on screen', async () => {
+    await solve('2+3', 5)
+
+    await press('Multiply', '4')
+
+    expect(input().value).toBe('5×4')
+  })
+
+  test('pasted text at the end carries on from it too', async () => {
+    await solve('2+3', 5)
+
+    await user.paste('*4=')
+
+    expect(input().value).toBe('5×4')
+  })
+
+  test('pasting over the whole expression replaces it', async () => {
+    await solve('2+3', 5)
+    input().select()
+
+    await user.paste('2+3*4')
+
+    expect(input().value).toBe('2+3×4')
+  })
+
+  test('works after a fix in the middle', async () => {
+    await user.keyboard('2+33')
+    input().setSelectionRange(3, 3)
+    await solve('{Backspace}', 5)
+
+    await user.keyboard('*4')
+
+    expect(input().value).toBe('5×4')
+  })
+
+  test('a moved cursor edits the old expression', async () => {
+    await solve('2+3', 5)
+    input().setSelectionRange(1, 1)
+
+    await press('0')
+
+    expect(input().value).toBe('20+3')
+  })
+})
+
+test('Ctrl+Z only brings back a clear that came last', async () => {
+  await user.keyboard('2+3{Escape}{Escape}')
+  await user.keyboard('{Control>}z{/Control}')
+  expect(input().value).toBe('2+3')
+
+  await user.keyboard('{Escape}9{Backspace}')
+  await user.keyboard('{Control>}z{/Control}')
+  expect(input().value).toBe('')
+})
+
+test('shows a long answer with gaps that are not part of the text', async () => {
+  await user.keyboard('-1234567.8901{Enter}')
+
+  await vi.waitFor(() => expect(outcome()).toBe('−1234567.8901'))
+  const groups = screen.getByRole('status').querySelectorAll('.group')
+  expect(Array.from(groups, (group) => group.textContent)).toEqual(['−1', '234', '567'])
+})
+
+test.each([
+  ['', '{Enter}'],
+  ['  ', '='],
+])('does nothing for an empty expression ("%s")', async (text, submit) => {
+  await user.keyboard(text + submit)
+
+  expect(outcome()).toBe('')
+  expect(document.activeElement).toBe(input())
+})
+
 describe('errors', () => {
   test('a syntax error makes no calls and keeps the expression', async () => {
     await user.keyboard('1 + 2 +{Enter}')
 
-    expect(outcome()).toBe('The expression is incomplete')
+    expect(outcome()).toBe('Add a number after "+"')
     expect(input().value).toBe('1 + 2 +')
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -244,18 +395,68 @@ describe('errors', () => {
 
     await user.keyboard('1 + 2{Enter}')
 
-    await vi.waitFor(() => expect(outcome()).toBe('Cannot reach the server'))
+    await vi.waitFor(() => expect(outcome()).toBe(
+        'Cannot reach the server. Check your connection and try again.',
+      ),
+    )
+  })
+
+  test('a missing number puts the cursor where it goes, so typing fixes it', async () => {
+    await user.keyboard('2+/3')
+    await press('Equals')
+    expect(outcome()).toBe('Add a number between "+" and "÷"')
+
+    await press('6')
+
+    expect(input().value).toBe('2+6÷3')
+  })
+
+  test('a wrong character is selected, so typing replaces it', async () => {
+    await user.keyboard('2$3{Enter}')
+    expect(outcome()).toBe('Unexpected character "$"')
+
+    await user.keyboard('+')
+
+    expect(input().value).toBe('2+3')
+  })
+
+  test('are linked to the input', async () => {
+    expect(input().getAttribute('aria-invalid')).toBe('false')
+
+    await user.keyboard('2+{Enter}')
+
+    expect(input().getAttribute('aria-invalid')).toBe('true')
+    const description = document.getElementById(input().getAttribute('aria-describedby')!)
+    expect(description?.textContent).toBe('Add a number after "+"')
+  })
+
+  test('an API error does not mark the expression as invalid', async () => {
+    fetchMock.mockResolvedValueOnce(divisionByZero())
+
+    await user.keyboard('1/0{Enter}')
+
+    await vi.waitFor(() => expect(outcome()).toBe('Cannot divide by zero'))
+    expect(input().getAttribute('aria-invalid')).toBe('false')
+  })
+
+  test('the same error twice is new to a screen reader', async () => {
+    await user.keyboard('2+{Enter}')
+    const first = screen.getByRole('status').firstElementChild
+
+    await user.keyboard('{Enter}')
+
+    expect(screen.getByRole('status').firstElementChild).not.toBe(first)
   })
 })
 
 describe('while an answer is on its way', () => {
-  test('ignores a second submit, edits and clearing', async () => {
+  test('ignores a second submit and edits', async () => {
     const reply = holdNextReply()
     await user.keyboard('1 + 2{Enter}')
     expect(outcome()).toBe('Calculating…')
 
-    await user.keyboard('{Enter}9{Escape}')
-    await press('Equals', '9', 'Backspace', 'Clear')
+    await user.keyboard('{Enter}9')
+    await press('Equals', '9', 'Backspace')
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(input().value).toBe('1 + 2')
@@ -263,6 +464,26 @@ describe('while an answer is on its way', () => {
 
     reply(result(3))
     await vi.waitFor(() => expect(outcome()).toBe('3'))
+  })
+
+  test.each(['{Escape}', 'Clear'])('%s stops it and keeps the expression', async (how) => {
+    fetchMock.mockImplementation(
+      (_, init) =>
+        new Promise((_, reject) => {
+          const signal = init!.signal!
+          signal.addEventListener('abort', () => reject(signal.reason))
+        }),
+    )
+    await user.keyboard('1+2+3{Enter}')
+
+    await (how === 'Clear' ? press(how) : user.keyboard(how))
+
+    // Leaves time for the call to fail, which must not show as an error.
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(outcome()).toBe('')
+    expect(input().value).toBe('1+2+3')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.lastCall![1]!.signal!.aborted).toBe(true)
   })
 
   test.each([
@@ -274,9 +495,9 @@ describe('while an answer is on its way', () => {
     reply(response())
     await vi.waitFor(() => expect(outcome()).not.toBe('Calculating…'))
 
-    await press('9')
+    await press('Backspace', '9')
     await user.keyboard('0')
 
-    expect(input().value).toBe('1 + 290')
+    expect(input().value).toBe('1 + 90')
   })
 })

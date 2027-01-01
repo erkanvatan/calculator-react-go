@@ -39,9 +39,9 @@
       "name": "Command key",
       "kind": "button",
       "refersTo": "key-command",
-      "description": "Operators, brackets, clear and backspace.",
+      "description": "Operators, brackets, clear and backspace. Only the operators are 38px; the rest are 30px.",
       "html": "<button class=\"ds-key-command\">×</button>",
-      "css": ".ds-key-command{width:85px;height:84px;border:1px solid transparent;border-radius:16px;background:#dfe5f3;color:#22336b;font:500 30px/1 Figtree,system-ui,sans-serif;cursor:pointer;transition:background-color 120ms ease-out}.ds-key-command:hover{background:#d0d9ed}.ds-key-command:active{background:#bfcbe5}.ds-key-command:focus-visible{outline:3px solid #22336b;outline-offset:2px}"
+      "css": ".ds-key-command{width:85px;height:84px;border:1px solid transparent;border-radius:16px;background:#dfe5f3;color:#22336b;font:500 38px/1 Figtree,system-ui,sans-serif;cursor:pointer;transition:background-color 120ms ease-out}.ds-key-command:hover{background:#d0d9ed}.ds-key-command:active{background:#bfcbe5}.ds-key-command:focus-visible{outline:3px solid #22336b;outline-offset:2px}"
     },
     {
       "name": "Equals key",
@@ -49,14 +49,14 @@
       "refersTo": "key-equals",
       "description": "The one filled navy key.",
       "html": "<button class=\"ds-key-equals\">=</button>",
-      "css": ".ds-key-equals{width:85px;height:84px;border:1px solid transparent;border-radius:16px;background:#22336b;color:#ffffff;font:500 30px/1 Figtree,system-ui,sans-serif;cursor:pointer;transition:background-color 120ms ease-out}.ds-key-equals:hover{background:#2f4488}.ds-key-equals:active{background:#17244f}.ds-key-equals:focus-visible{outline:3px solid #22336b;outline-offset:2px}"
+      "css": ".ds-key-equals{width:85px;height:84px;border:1px solid transparent;border-radius:16px;background:#22336b;color:#ffffff;font:500 38px/1 Figtree,system-ui,sans-serif;cursor:pointer;transition:background-color 120ms ease-out}.ds-key-equals:hover{background:#2f4488}.ds-key-equals:active{background:#17244f}.ds-key-equals:focus-visible{outline:3px solid #22336b;outline-offset:2px}"
     },
     {
       "name": "Expression",
       "kind": "input",
-      "description": "Borderless, right-aligned field.",
+      "description": "Right-aligned field with a line under it that turns navy on focus.",
       "html": "<input class=\"ds-expression\" aria-label=\"Expression\" value=\"48×(1250+365)÷2\">",
-      "css": ".ds-expression{width:100%;border:0;outline:none;background:none;color:#4d566b;caret-color:#22336b;font:400 34px/1.4 Figtree,system-ui,sans-serif;text-align:right}"
+      "css": ".ds-expression{width:100%;border:0;border-bottom:2px solid #dfe5f3;outline:none;background:none;color:#4d566b;caret-color:#22336b;font:400 34px/1.4 Figtree,system-ui,sans-serif;text-align:right}.ds-expression:focus{border-color:#22336b}"
     }
   ],
   "narrative": {
