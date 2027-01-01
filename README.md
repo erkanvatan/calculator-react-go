@@ -34,11 +34,10 @@ docker run --rm -p 8080:8080 ghcr.io/erkanvatan/calculator-react-go
 
 Then open <http://localhost:8080>. Ctrl+C stops it.
 
-> [!NOTE]
-> This image is built for Intel and AMD processors. On an ARM computer, such as a Mac with an M chip, add
-> `--platform linux/amd64` after `docker run`, or build the image yourself.
+The image works on Intel and AMD processors, and on 64-bit ARM, such as a Mac with an M chip. Docker picks the right one.
 
-To build it yourself, you need Docker, Git and `make`:
+To build it yourself, you need Docker with [Buildx](https://github.com/docker/buildx#installing), Git and `make`. Docker
+Desktop comes with Buildx:
 
 ```bash
 git clone https://github.com/erkanvatan/calculator-react-go.git

@@ -103,6 +103,10 @@ and it is merged to `main`.
     `ghcr.io`.
   - Done when: a push to `main` puts a new image on `ghcr.io`, and `docker run` with that image gives a working calculator.
 
+- [x] **7.2. Build the image for ARM too.** `ci/arm-image`
+  - The workflow builds one image for `linux/amd64` and `linux/arm64`. Go cross-compiles, so it needs no emulator.
+  - Done when: the image on `ghcr.io` lists both, and `docker run` on an ARM computer needs no `--platform`.
+
 - [x] **8. Logo.** `feat/logo`
   - Run `/logo-design` first. Make one SVG logo that fits the look of the calculator screen.
   - Use it as the favicon, in place of the plain one. Keep it readable at 16px, on light and dark browser tabs.
