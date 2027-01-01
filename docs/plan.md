@@ -108,7 +108,7 @@ and it is merged to `main`.
   - Use it as the favicon, in place of the plain one. Keep it readable at 16px, on light and dark browser tabs.
   - Done when: the browser tab shows the logo, both in `make dev` and in the Docker container.
 
-- [ ] **9. README.** `docs/readme`
+- [x] **9. README.** `docs/readme`
   - Write it with `/create-readme`.
   - Put the logo at the top. Use the same SVG file as the app, not a copy.
   - What it is, how to run it, how to test it, API examples, and the main design choices with their trade-offs.
