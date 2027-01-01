@@ -99,6 +99,7 @@ From loosest to tightest:
 - Numbers use digits and one optional dot. No `1e5`, no commas.
 - `2(3)` is a syntax error. There is no hidden multiply.
 - Minus before a plain number makes a negative number. Minus before anything else calls `/subtract` with `a` = 0.
+  In `-2 ^ 2` and `-50%`, the minus applies to the whole `2 ^ 2` or `50%`, so both call `/subtract`.
 - Max length is 100 characters. This also limits the number of calls.
 - Check the whole expression before the first call. A syntax error makes no calls.
 
@@ -146,7 +147,8 @@ A slice adds the targets it needs. Until then a target may be missing.
 1. Branch from `main`, named like `feat/backend-basic-operations`.
 2. Build the slice with its tests. Use `/frontend-design` when building new UI.
 3. Run `make check`.
-4. Run `/simplify`, then `/code-review`. Fix the real problems and run `make check` again.
+4. Run `git add -A`, so the diff shows new files. Then run `/simplify` and `/code-review`.
+   Fix the real problems and run `make check` again.
 5. Tick the slice in `docs/plan.md`.
 6. Commit with the `git-commit` skill.
 7. Rebase the branch onto `main`. If `main` moved, run `make check` again.
