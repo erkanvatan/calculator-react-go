@@ -97,7 +97,7 @@ From loosest to tightest:
 | `2 ^ -1`     | `0.5`   | an exponent may be negative            |
 | `200 + 10%`  | `200.1` | `%` only divides by 100                |
 
-- Numbers use digits and one optional dot. No `1e5`, no commas.
+- Numbers use digits and one optional dot. `.5` and `5.` are fine. No `1e5`, no commas.
 - `2(3)` is a syntax error. There is no hidden multiply.
 - Minus before a plain number makes a negative number. Minus before anything else calls `/subtract` with `a` = 0.
   In `-2 ^ 2` and `-50%`, the minus applies to the whole `2 ^ 2` or `50%`, so both call `/subtract`.

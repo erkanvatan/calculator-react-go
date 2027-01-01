@@ -18,7 +18,7 @@ and it is merged to `main`.
   - Tests: each operation, divide by zero, overflow, and each 400, 404, 405 and 413 case.
   - Done when: `curl` to `/api/v1/divide` returns a result, and a JSON error for zero.
 
-- [ ] **2. Frontend: read expressions.** `feat/expression-parser`
+- [x] **2. Frontend: read expressions.** `feat/expression-parser`
   - Vite app with Vitest. Tokenizer and parser for numbers, `+ - * /`, brackets and unary minus.
   - Add the frontend to `make test`, `lint` and `check`.
   - Tests: order of operations, left to right, negatives, bad characters, missing brackets, empty input,
