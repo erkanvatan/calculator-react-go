@@ -46,6 +46,26 @@ make docker
 docker run --rm -p 8080:8080 calculator-react-go
 ```
 
+## Project layout
+
+```
+backend/
+  cmd/server/        starts the server, reads config
+  internal/calc/     pure math, knows nothing about HTTP
+  internal/api/      routes, JSON, validation, error mapping
+frontend/src/
+  expression/        text -> tokens -> tree, pure functions
+  api/               the only code that calls fetch
+  calculator/        walks the tree, plus the React UI
+docs/demo/           records the demo in this README
+```
+
+- [AGENTS.md](AGENTS.md): the full spec and the rules for the code
+- [DESIGN.md](DESIGN.md): the look of the calculator screen
+- [docs/plan.md](docs/plan.md): the build order
+- [docs/coverage.md](docs/coverage.md): how much of the code the tests run
+- [docs/ai-prompts.md](docs/ai-prompts.md): the prompts given to Claude Code to build this, in order
+
 ## Development
 
 You need:
@@ -173,21 +193,3 @@ Each choice has a cost. These are the main ones.
   two cannot be scaled or released apart.
 - **An image with only the server and the page in it.** It is about 10 MB and runs as a non-root user. The cost: there is
   no shell inside to debug with.
-
-## Project layout
-
-```
-backend/
-  cmd/server/        starts the server, reads config
-  internal/calc/     pure math, knows nothing about HTTP
-  internal/api/      routes, JSON, validation, error mapping
-frontend/src/
-  expression/        text -> tokens -> tree, pure functions
-  api/               the only code that calls fetch
-  calculator/        walks the tree, plus the React UI
-docs/demo/           records the demo in this README
-```
-
-- [AGENTS.md](AGENTS.md): the full spec and the rules for the code
-- [DESIGN.md](DESIGN.md): the look of the calculator screen
-- [docs/plan.md](docs/plan.md): the build order
