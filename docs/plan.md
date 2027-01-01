@@ -123,3 +123,7 @@ and it is merged to `main`.
   - Add `make demo`. It starts the app, records, converts and stops the app. Add its needs to the README.
   - Playwright is only for the demo. It must not end up in the Docker image.
   - Done when: `make demo` rebuilds `docs/demo.webp` from scratch, the file is under 8 MB, and it plays in the README.
+
+- [x] **10.1. Show more in the demo.** `docs/demo-responsive`
+  - A "Keyboard" label on the typed part. The error part runs at phone size, to show the responsive layout.
+  - Done when: `make demo` records both, and the demo is still under 25 seconds and 8 MB.

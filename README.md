@@ -22,7 +22,7 @@ raise to a power, take a square root and work with percentages.
 
 The keyboard and the keys on screen both work, also on a phone. The `?` button in the app lists the shortcuts.
 
-<img src="docs/demo.webp" width="800" alt="Demo of the calculator. 2 + 3 × 4 gives 14, and √(16) × 2^3 + 10% gives 35.2. On a slow connection, + 6 is typed while 12 × 12 is still being calculated, and the app carries on to 150. Then 8 ÷ 0 shows the error: Cannot divide by zero." />
+<img src="docs/demo.webp" width="800" alt="Demo of the calculator. 2 + 3 × 4 gives 14, and √(16) × 2^3 + 10%, typed on the keyboard, gives 35.2. On a slow connection, + 6 is typed while 12 × 12 is still being calculated, and the app carries on to 150. Then the calculator shrinks to the size of a phone, where 8 ÷ 0 shows the error: Cannot divide by zero." />
 
 ## Quick start
 
