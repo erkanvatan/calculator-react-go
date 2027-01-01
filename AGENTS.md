@@ -106,23 +106,28 @@ From loosest to tightest:
   percent: `200 + 2 * 10%` is `200.2`, and brackets keep it apart, so `200 + (10%)` is `200.1`.
   `a + b%` calls `/multiply` for `a * b`, `/percentage` for that, then `/add`. It works out `a` once.
 - `sqrt` works in any mix of capitals, and turns into `√`. The bracket after it is required.
+- Closing brackets that are missing at the very end are added on submit, before anything is read: `√(9` becomes `√(9)`.
+  Not if that makes the expression too long.
 - `2(3)` is a syntax error. There is no hidden multiply.
 - Minus before a plain number makes a negative number. Minus before anything else calls `/subtract` with `a` = 0.
   In `-2 ^ 2` and `-50%`, the minus applies to the whole `2 ^ 2` or `50%`, so both call `/subtract`.
-- Max length is 100 characters, and `√` counts as one. This also limits the number of calls.
+- Max length is 100 characters without spaces, and `√` counts as one. This also limits the number of calls.
 - Check the whole expression before the first call. A syntax error makes no calls.
 
 ## Frontend behavior
 
 - Run calls one at a time, left side first. Stop at the first error. Never show a partial answer.
 - An expression that is only a number needs no call.
-- Lock the input and the keys while calls run. This also blocks a second submit.
-  Escape and `C` still work: they stop the calls and keep the expression.
+- Lock the input while calls run. Keys pressed then wait, and are played back when the answer lands, so fast typing
+  loses nothing. An error or a stop drops them. A paste, undo, Delete or an arrow key cannot wait, so it does nothing,
+  and what comes after it is dropped too. That is better than a wrong answer. A second submit of the same expression
+  does nothing. Escape and `C` still work: they stop the calls and keep the expression.
+- The loading text shows after 200ms, so quick answers do not flash or get read out.
 - Changing the expression removes the old answer or error.
 - Typing right after an answer works like other calculators. An operator, `^` or `%` carries on from the answer. A
   number, `(` or `√` starts again. An answer below zero goes in brackets before `^` or `%`, so `−3` and then `^2`
-  gives `9`. If the screen cannot show the whole answer, the old expression goes in brackets, so no digits are lost.
-  A moved cursor or Backspace edits the old expression.
+  gives `9`. A rounded answer carries on with all its digits, like `0.3333333333333333`, but without float noise. An
+  answer with a power of ten cannot be typed, so then the old expression goes in brackets. A moved cursor or Backspace edits the old expression.
 - Each call times out after 5 seconds.
 - Show the backend's `message` for API errors. Show a plain message when the server is down or the reply is not JSON.
 - Keep the expression on screen after an error, so the user can fix it. A syntax error selects a wrong character,
@@ -135,7 +140,10 @@ From loosest to tightest:
 - Buttons and keyboard both work. Enter and `=` submit. Escape clears.
 - The app keeps its own undo, because the browser cannot undo what a script types. The undo key and Ctrl+Z take back
   one change at a time, also a clear. Ctrl+Shift+Z and Ctrl+Y do it again. Undo brings back text, not answers.
-- The root key types `√(`. One Backspace removes both, on screen and on the keyboard.
+- The root key types `√(`, and so does typing `sqrt`. A `(` typed right after `sqrt` is not added twice. One Backspace
+  removes both, on screen and on the keyboard.
+- `+ − × ÷` get spaces around them, so a long expression wraps there and not inside a number. A minus sign does not.
+  Backspace and Delete remove an operator together with its spaces.
 - Holding the backspace key on screen repeats it.
 - Typing works wherever the focus is on the page.
 - Typed and pasted symbols show like the keys: `*` and `x` as `×`, `/` as `÷`, `-` as `−`, `²` as `^2`,

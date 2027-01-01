@@ -6,3 +6,8 @@ export function toKeySymbols(text: string): string {
     .replaceAll('/', '÷')
     .replace(/[-–]/g, '−')
 }
+
+/** The app adds most spaces itself, so they do not count. */
+export function lengthWithoutSpaces(text: string): number {
+  return text.replace(/\s/g, '').length
+}

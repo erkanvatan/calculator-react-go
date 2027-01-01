@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { parse as parseSymbols, type BinaryOperation, type Expression, type UnaryOperation } from './parse.ts'
+import { closeBrackets, parse as parseSymbols, type BinaryOperation, type Expression, type UnaryOperation } from './parse.ts'
 import { toKeySymbols } from './symbols.ts'
 
 /** What parse gives, without the ranges. Those have their own tests. */
@@ -136,6 +136,7 @@ describe('parse', () => {
     ['2 +', 'Add a number after "+"'],
     ['-', 'Add a number after "−"'],
     ['(', 'Add a number after "("'],
+    ['(2 +', 'Add a number after "+"'],
     ['(2 + 3', 'Add ")" at the end'],
     ['((2)', 'Add ")" at the end'],
     ['2 + 3)', 'Remove ")" or add "(" before it'],
@@ -182,8 +183,20 @@ describe('parse', () => {
   })
 
   test('accepts 100 characters and rejects 101', () => {
-    expect(parse('1'.padStart(100))).toMatchObject(num(1))
-    expect(() => parse('1'.padStart(101))).toThrow('Remove 1 character (100 at most)')
+    expect(parse('1'.repeat(100))).toMatchObject(num(Number('1'.repeat(100))))
+    expect(() => parse('1'.repeat(101))).toThrow('Remove 1 character (100 at most)')
+  })
+
+  test('does not count spaces', () => {
+    const longest = `${'1 + '.repeat(49)}11`
+    expect(() => parse(longest)).not.toThrow()
+
+    expect(() => parse(`${longest} + 2`)).toThrow(
+      expect.objectContaining({
+        message: 'Remove 2 characters (100 at most)',
+        range: { start: longest.length + 1, end: longest.length + 4 },
+      }),
+    )
   })
 
   test('says how much is too much, and where it starts', () => {
@@ -214,4 +227,17 @@ describe('parse', () => {
     const { start, end } = (tree as Extract<Expression, { kind: 'binary' }>).left.range
     expect(text.slice(start, end)).toBe(want)
   })
+})
+
+test.each([
+  ['√(9', '√(9)'],
+  ['2 × ((2 + 3) ', '2 × ((2 + 3))'],
+  ['(2) + 3 ', '(2) + 3 '],
+  // Something else is missing first.
+  ['(2 + ', '(2 + '],
+  ['√(', '√('],
+  // One more bracket would make it too long to submit again.
+  [`(${'1'.repeat(99)}`, `(${'1'.repeat(99)}`],
+])('closes the brackets in "%s"', (text, want) => {
+  expect(closeBrackets(text)).toBe(want)
 })

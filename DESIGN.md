@@ -96,7 +96,8 @@ Blue-grays, and one navy.
 Figtree for everything, served from the app. The answer uses digits of equal width.
 
 The answer shrinks to fit its box and never wraps. Small gaps split its thousands, and an exponent is raised. A
-rounded answer has a small, muted `≈` in front. A long expression shrinks too, down to 20px. Then it wraps to 3 lines,
+rounded answer has a small, muted `≈` in front. Operators in the expression have spaces around them, and lines break
+there, not inside a number. A long expression shrinks too, down to 20px. Then it wraps to 3 lines,
 or 2 where the screen is short, and after that it scrolls and its cut-off edge fades. Where space is short, sizes step
 down: answer 88px, 72px or 48px, expression 28px, message 18px. Operators, `^` and equals are 38px, because symbols are
 drawn smaller than digits. The root sign is a drawn icon like backspace, because the font does not have it. In the
@@ -128,11 +129,11 @@ A 2px line under the expression turns navy while the field has the focus.
 
 ## Components
 
-- **Keys:** darker on hover, darker again on press. Focus is a 3px navy ring, 2px outside the key. While the server
-  works, keys fade to half after 200ms, except clear, which stops the work. Undo is faded while there is nothing to undo.
-  Keys that are not clear on their own have a hint on hover.
+- **Keys:** darker on hover, darker again on press. Focus is a 3px navy ring, 2px outside the key. Undo is faded to half
+  while there is nothing to undo, and after 200ms while the server works. The other keys still work then, so they do not
+  fade. Keys that are not clear on their own have a hint on hover. In high contrast mode the icons use the system color.
 - **Expression:** a plain text field, right-aligned, with only the line under it. Its label is there for screen
-  readers only.
+  readers only. The example in it, `Try (200 + 10%) × 2`, shows brackets and percent.
 - **Message:** errors and the loading text sit right under the expression. An error says what to do next.
 
 ## Do's and Don'ts

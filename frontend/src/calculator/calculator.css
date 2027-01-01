@@ -123,6 +123,7 @@ body {
   /* 0.6em is about as wide as a digit, so a long expression shrinks before it needs a second line. */
   font-size: clamp(20px, 100cqi / (0.6 * var(--length)), var(--expression-size));
   line-height: 1.2;
+  /* Lines break at the spaces around operators. This is for what has none, like a very long number. */
   overflow-wrap: anywhere;
   resize: none;
   /* A scrollbar would take room that the mirror does not know about. The faded edge shows the same. */
@@ -217,10 +218,8 @@ body {
   animation: appear 150ms ease-out;
 }
 
-/* Most answers are quick. Waiting first keeps this from flashing. */
 .loading {
   color: var(--muted);
-  animation: appear 1ms 200ms both;
 }
 
 @keyframes appear {
@@ -301,7 +300,7 @@ body {
   outline-offset: 2px;
 }
 
-/* Waits as long as the loading text does. */
+/* Waits as long as the loading text does, so undo does not flash on every sum. */
 .key[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
@@ -317,6 +316,13 @@ body {
   stroke-width: 1.75;
   stroke-linejoin: round;
   stroke-linecap: round;
+}
+
+/* Browsers let an icon keep its own color here, and navy on black does not show. */
+@media (forced-colors: active) {
+  .icon {
+    stroke: ButtonText;
+  }
 }
 
 /* Phones, either way up, or a small window, or a page zoomed far in. */

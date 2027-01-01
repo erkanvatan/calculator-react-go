@@ -1,4 +1,5 @@
 import { cursorAt, ExpressionError, type Range } from './errors.ts'
+import { lengthWithoutSpaces } from './symbols.ts'
 import { tokenize, type Token } from './tokenize.ts'
 
 // Both are named after the API endpoints.
@@ -32,11 +33,11 @@ const PRODUCT_OPERATIONS = new Map<string, BinaryOperation>([
  * There is one function per precedence level, from loosest to tightest.
  */
 export function parse(text: string): Expression {
-  const extra = text.length - MAX_LENGTH
+  const extra = lengthWithoutSpaces(text) - MAX_LENGTH
   if (extra > 0) {
     throw new ExpressionError(
       `Remove ${extra} ${extra === 1 ? 'character' : 'characters'} (${MAX_LENGTH} at most)`,
-      { start: MAX_LENGTH, end: text.length },
+      { start: startOfLast(extra, text), end: text.length },
     )
   }
   const tokens = tokenize(text)
@@ -183,6 +184,25 @@ export function parse(text: string): Expression {
     throw missingOperator()
   }
   return expression
+}
+
+/** Adds the closing brackets that are missing at the end, if a value comes before them and they fit. */
+export function closeBrackets(text: string): string {
+  const missing = text.split('(').length - text.split(')').length
+  if (missing <= 0 || !/[\d.)%]\s*$/.test(text)) {
+    return text
+  }
+  const closed = text.trimEnd() + ')'.repeat(missing)
+  return lengthWithoutSpaces(closed) > MAX_LENGTH ? text : closed
+}
+
+/** Where the last few characters start, without counting spaces. */
+function startOfLast(count: number, text: string): number {
+  let start = text.length
+  for (let left = count; left > 0; left -= lengthWithoutSpaces(text[start])) {
+    start--
+  }
+  return start
 }
 
 function missingNumber(before: Token | undefined, token: Token): ExpressionError {

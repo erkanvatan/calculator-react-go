@@ -64,6 +64,12 @@ and it is merged to `main`.
     too close to zero, clearer messages, and a layout that fits 320 by 454.
   - Done when: every finding is fixed in a real browser, from 1440px down to 320px.
 
+- [x] **Fix what the third design critique found.** `feat/calculator-critique-fixes-3`
+  - Keys pressed during a calculation wait for the answer. Missing closing brackets are added. Spaces around operators.
+    `sqrt` types its bracket. Rounded answers carry on as a number. Icons in high contrast mode, a later loading text,
+    and an example with percent.
+  - Done when: each of these works in a real browser, also with a slow server.
+
 - [ ] **7. Docker.** `feat/docker`
   - Go serves the built frontend from `STATIC_DIR`. Multi-stage `Dockerfile`, `.dockerignore`, `make docker`.
   - Tests: the page and the API are both served, and an unknown `/api/` path still returns JSON.

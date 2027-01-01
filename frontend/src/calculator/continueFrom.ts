@@ -1,3 +1,4 @@
+import { toKeySymbols } from '../expression/symbols.ts'
 import { formatResult } from './formatResult.ts'
 
 /**
@@ -16,10 +17,11 @@ export function continueFrom(text: string, answer: number, added: string): strin
 }
 
 /**
- * The answer if the screen shows all of it. If not, the old expression in brackets, so that
- * 1÷3 and then ×3 gives 1 and not 0.999999999999.
+ * The answer with all its digits, so that 1÷3 and then ×3 gives 1 and not 0.999999999999.
+ * An answer with a power of ten cannot be typed, so then it is the old expression in brackets.
  */
 function asOperand(text: string, answer: number): string {
-  const { text: shown } = formatResult(answer)
-  return Number(shown.replace('−', '-')) === answer ? shown : `(${text.trim()})`
+  const { text: shown, isRounded } = formatResult(answer)
+  const digits = isRounded ? toKeySymbols(String(answer)) : shown
+  return /[e^]/.test(digits) ? `(${text.trim()})` : digits
 }
