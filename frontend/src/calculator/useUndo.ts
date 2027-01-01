@@ -4,8 +4,8 @@ import { useState } from 'react'
  * Text that remembers every change. The browser cannot undo what a script writes into a field,
  * and here a script writes most of it.
  */
-export function useUndo() {
-  const [{ texts, index }, setHistory] = useState({ texts: [''], index: 0 })
+export function useUndo(firstText: () => string) {
+  const [{ texts, index }, setHistory] = useState(() => ({ texts: [firstText()], index: 0 }))
   const text = texts[index]
 
   function change(newText: string) {

@@ -18,6 +18,7 @@ import { Answer } from './Answer.tsx'
 import './calculator.css'
 import { continueFrom } from './continueFrom.ts'
 import { evaluate } from './evaluate.ts'
+import { loadText, saveText } from './savedText.ts'
 import { useHold } from './useHold.ts'
 import { endOfChange, useUndo } from './useUndo.ts'
 
@@ -100,7 +101,7 @@ const NO_OUTCOME: Outcome = { kind: 'none' }
 const SLOW_MS = 200
 
 export function Calculator() {
-  const { text, change, go, canUndo } = useUndo()
+  const { text, change, go, canUndo } = useUndo(loadText)
   const [outcome, setOutcome] = useState<Outcome>(NO_OUTCOME)
   const [attempt, setAttempt] = useState(0)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -406,7 +407,24 @@ export function Calculator() {
     }
   }, [])
 
+  useEffect(() => saveText(text), [text])
+
+  const moveCursorToEnd = useEffectEvent(() => select(cursorAt(text.length)))
+  // After a reload there is text from the start, and the browser puts the cursor in front of it.
+  useLayoutEffect(() => moveCursorToEnd(), [])
+
   useLayoutEffect(() => markCutEdges(input.current!), [text])
+
+  useEffect(() => {
+    // The font can arrive after the first layout, and then the lines break in other places.
+    // The test browser has no `fonts`.
+    void document.fonts?.ready.then(() => {
+      if (input.current && mirror.current) {
+        scrollToSelection(input.current, mirror.current)
+        markCutEdges(input.current)
+      }
+    })
+  }, [])
 
   return (
     <main className="page">
@@ -482,11 +500,12 @@ function lengthInDigits(text: string): number {
  * A field does not tell where its lines are. The mirror has the same lines, and it does.
  */
 function scrollToSelection(field: HTMLTextAreaElement, mirror: HTMLElement) {
-  if (field.scrollHeight <= field.clientHeight) {
+  const text = mirror.firstChild
+  // An empty field can be too tall as well, because of the example text in it.
+  if (text === null || field.scrollHeight <= field.clientHeight) {
     return
   }
   const range = document.createRange()
-  const text = mirror.firstChild!
   range.setStart(text, field.selectionStart)
   range.setEnd(text, field.selectionEnd)
   const { top, bottom } = range.getBoundingClientRect()

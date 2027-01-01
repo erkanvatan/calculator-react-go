@@ -70,6 +70,10 @@ and it is merged to `main`.
     and an example with percent.
   - Done when: each of these works in a real browser, also with a slow server.
 
+- [x] **Keep the expression after a reload.** `feat/keep-text-on-reload`
+  - Save the current text in `sessionStorage`. Not the answer or the undo steps.
+  - Done when: a reload in a real browser brings the text back, with the cursor at the end.
+
 - [ ] **7. Docker.** `feat/docker`
   - Go serves the built frontend from `STATIC_DIR`. Multi-stage `Dockerfile`, `.dockerignore`, `make docker`.
   - Tests: the page and the API are both served, and an unknown `/api/` path still returns JSON.

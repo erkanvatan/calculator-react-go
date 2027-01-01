@@ -15,6 +15,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  sessionStorage.clear()
   fetchMock.mockReset()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -757,6 +758,111 @@ test.each([
 
   expect(outcome()).toBe('')
   expect(document.activeElement).toBe(input())
+})
+
+describe('after a reload', () => {
+  function reload() {
+    cleanup()
+    render(<Calculator />)
+  }
+
+  test('the expression is still there, with the cursor at the end', async () => {
+    await user.keyboard('12+3')
+
+    reload()
+
+    expect(input().value).toBe('12 + 3')
+    expect(input().selectionStart).toBe(6)
+    await user.keyboard('4')
+    expect(input().value).toBe('12 + 34')
+  })
+
+  test('the answer is gone, and typing edits the expression', async () => {
+    fetchMock.mockResolvedValueOnce(result(3))
+    await user.keyboard('1+2{Enter}')
+    await vi.waitFor(() => expect(outcome()).toBe('3'))
+
+    reload()
+
+    expect(outcome()).toBe('')
+    await user.keyboard('0')
+    expect(input().value).toBe('1 + 20')
+  })
+
+  test('a cleared expression stays cleared', async () => {
+    await user.keyboard('12{Escape}')
+
+    reload()
+
+    expect(input().value).toBe('')
+  })
+
+  test('undo starts fresh, and still takes back a clear', async () => {
+    await user.keyboard('12')
+    reload()
+
+    await press('Undo')
+    expect(input().value).toBe('12')
+
+    await press('Clear', 'Undo')
+    expect(input().value).toBe('12')
+  })
+
+  test('the end stays in view when the font arrives late and needs more lines', async () => {
+    await user.keyboard('1234567')
+    let fontArrives!: () => void
+    const ready = new Promise<void>((resolve) => (fontArrives = resolve))
+    Object.defineProperty(document, 'fonts', { value: { ready }, configurable: true })
+    let lines = 5
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(100)
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => lines * 20)
+    Range.prototype.getBoundingClientRect = () => ({ top: (lines - 1) * 20, bottom: lines * 20 }) as DOMRect
+    reload()
+    expect(input().scrollTop).toBe(0)
+
+    lines = 7
+    await act(async () => fontArrives())
+
+    expect(input().scrollTop).toBe(40)
+    expect(input().hasAttribute('data-cut-bottom')).toBe(false)
+    Reflect.deleteProperty(document, 'fonts')
+  })
+
+  test('text too big to save does not bring back older text', async () => {
+    await user.keyboard('12')
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full', 'QuotaExceededError')
+    })
+    await user.keyboard('3')
+
+    reload()
+
+    expect(input().value).toBe('')
+  })
+
+  test('an empty field works when its example text is too tall for it', () => {
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(20)
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(40)
+
+    reload()
+
+    expect(input().value).toBe('')
+  })
+
+  test('a browser that blocks storage starts empty and still works', async () => {
+    await user.keyboard('12')
+    const blocked = () => {
+      throw new DOMException('Blocked', 'SecurityError')
+    }
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+
+    reload()
+
+    expect(input().value).toBe('')
+    await user.keyboard('7')
+    expect(input().value).toBe('7')
+  })
 })
 
 describe('errors', () => {

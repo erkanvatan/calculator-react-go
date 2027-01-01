@@ -140,6 +140,8 @@ From loosest to tightest:
 - Buttons and keyboard both work. Enter and `=` submit. Escape clears.
 - The app keeps its own undo, because the browser cannot undo what a script types. The undo key and Ctrl+Z take back
   one change at a time, also a clear. Ctrl+Shift+Z and Ctrl+Y do it again. Undo brings back text, not answers.
+- A reload keeps the expression, with the cursor at the end. It lives in `sessionStorage`, so each tab has its own.
+  The answer and the undo steps are not kept. If the browser blocks storage, a reload starts empty.
 - The root key types `√(`, and so does typing `sqrt`. A `(` typed right after `sqrt` is not added twice. One Backspace
   removes both, on screen and on the keyboard.
 - `+ − × ÷` get spaces around them, so a long expression wraps there and not inside a number. A minus sign does not.
