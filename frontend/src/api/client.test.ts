@@ -1,0 +1,108 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { ApiError, callOperation } from './client.ts'
+
+const fetchMock = vi.fn<typeof fetch>()
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  fetchMock.mockReset()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('callOperation', () => {
+  test('posts the operands as JSON and returns the result', async () => {
+    fetchMock.mockResolvedValue(Response.json({ result: 5 }))
+
+    await expect(callOperation('add', 2, 3)).resolves.toBe(5)
+
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      '/api/v1/add',
+      expect.objectContaining({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{"a":2,"b":3}',
+      }),
+    )
+  })
+
+  test('returns a result of 0', async () => {
+    fetchMock.mockResolvedValue(Response.json({ result: 0 }))
+
+    await expect(callOperation('subtract', 2, 2)).resolves.toBe(0)
+  })
+
+  test("reports the backend's message", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json(
+        { error: { code: 'division_by_zero', message: 'Cannot divide by zero' } },
+        { status: 422 },
+      ),
+    )
+
+    await expect(callOperation('divide', 1, 0)).rejects.toThrow(
+      new ApiError('Cannot divide by zero'),
+    )
+  })
+
+  test('reports a server that is down', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    await expect(callOperation('add', 2, 3)).rejects.toThrow(
+      new ApiError('Cannot reach the server'),
+    )
+  })
+
+  test.each([
+    ['HTML with status 200', new Response('<html></html>')],
+    ['HTML with status 502', new Response('<html></html>', { status: 502 })],
+    ['an empty body', new Response(null, { status: 500 })],
+    ['null', Response.json(null)],
+    ['no result', Response.json({})],
+    ['a result that is not a number', Response.json({ result: '5' })],
+    ['a result with an error status', Response.json({ result: 5 }, { status: 500 })],
+    ['an error with no message', Response.json({ error: null }, { status: 500 })],
+  ])('rejects %s', async (_, response) => {
+    fetchMock.mockResolvedValue(response)
+
+    await expect(callOperation('add', 2, 3)).rejects.toThrow(
+      new ApiError('The server sent an unexpected reply'),
+    )
+  })
+
+  describe('timeout', () => {
+    // Fake timers do not reach AbortSignal.timeout, so the test holds the signal itself.
+    const timeOutWhen = async (reply: (signal: AbortSignal) => Promise<Response>) => {
+      const controller = new AbortController()
+      const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
+      fetchMock.mockImplementation((_, init) => reply(init!.signal!))
+
+      const answer = callOperation('add', 2, 3)
+      controller.abort(new DOMException('Timed out', 'TimeoutError'))
+
+      await expect(answer).rejects.toThrow(new ApiError('The server took too long to respond'))
+      expect(timeout).toHaveBeenCalledExactlyOnceWith(5000)
+    }
+
+    test('stops waiting for a reply after 5 seconds', () =>
+      timeOutWhen(
+        (signal) =>
+          new Promise((_, reject) => {
+            signal.addEventListener('abort', () => reject(signal.reason))
+          }),
+      ))
+
+    test('stops waiting for the rest of a reply', () =>
+      timeOutWhen(async (signal) => {
+        const body = new ReadableStream({
+          start(stream) {
+            signal.addEventListener('abort', () => stream.error(signal.reason))
+          },
+        })
+        return new Response(body)
+      }))
+  })
+})

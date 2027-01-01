@@ -25,7 +25,7 @@ and it is merged to `main`.
     the length limit.
   - Done when: valid text gives the right tree, and bad text gives a clear error.
 
-- [ ] **3. Frontend: get answers from the API.** `feat/expression-evaluator`
+- [x] **3. Frontend: get answers from the API.** `feat/expression-evaluator`
   - API client, and the code that walks the tree and makes the calls.
   - Tests: call order and bodies, stop at first error, no calls for a lone number, timeout, server down, non-JSON reply.
   - Done when: `2 + 3 * 4` calls `/multiply`, then `/add`, and gives `14`.
