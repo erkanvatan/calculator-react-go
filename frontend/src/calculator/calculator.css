@@ -93,8 +93,17 @@ body {
   white-space: nowrap;
 }
 
+/* On the same middle as the title, but it takes no room, so the title stays where it is. */
+.help-button {
+  position: absolute;
+  align-self: flex-end;
+  margin-top: -9px;
+}
+
 /* Holds the line, so that the fade on a cut-off expression does not reach it. The text sits on the line. */
 .field {
+  /* The expression sizes itself to this box. */
+  container-type: inline-size;
   display: grid;
   align-content: end;
   min-height: var(--field-height);
@@ -208,12 +217,12 @@ body {
   display: block;
   font-size: var(--message-size);
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .error {
   color: var(--error);
   font-weight: 500;
-  overflow-wrap: anywhere;
   /* Shows that something happened when the same error comes back. */
   animation: appear 150ms ease-out;
 }
@@ -284,6 +293,12 @@ body {
   top: 0.18em;
 }
 
+.small-key {
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
+}
+
 @media (hover: hover) {
   .key:hover {
     background: var(--fill-hover);
@@ -325,6 +340,92 @@ body {
   }
 }
 
+.help {
+  width: calc(100% - 32px);
+  max-width: 440px;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* Shows up in high contrast mode. */
+  border: 1px solid transparent;
+  border-radius: 28px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.help::backdrop {
+  background: rgb(27 33 48 / 0.4);
+}
+
+.help-content {
+  display: grid;
+  gap: 24px;
+  padding: 0 24px 24px;
+}
+
+/* Stays in view, so the close button does too. */
+.help-header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: -16px;
+  padding-block: 16px 8px;
+  background: var(--panel);
+}
+
+.help-header .title {
+  margin: 0;
+}
+
+.help h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.help dl,
+.help dd,
+.help p {
+  margin: 0;
+}
+
+.help p {
+  margin-top: 16px;
+  color: var(--muted);
+}
+
+.help dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.cap,
+.help kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 32px;
+  padding-inline: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--command);
+  color: var(--navy);
+  font: inherit;
+  font-weight: 500;
+}
+
+.cap {
+  font-size: 20px;
+  line-height: 1;
+}
+
 /* Phones, either way up, or a small window, or a page zoomed far in. */
 @media (max-width: 480px),
   (orientation: portrait) and (max-height: 676px),
@@ -364,7 +465,11 @@ body {
 /* A small phone with the browser bars showing. */
 @media (max-width: 480px) and (max-height: 560px) {
   .title {
-    margin-bottom: 0;
+    margin-bottom: 6px;
+  }
+
+  .help-button {
+    margin-top: -12px;
   }
 
   .keypad {
@@ -382,9 +487,19 @@ body {
     padding-top: 8px;
   }
 
-  .title {
+  .calculator .title {
     position: absolute;
     clip-path: inset(50%);
+  }
+
+  /* There is no line above the expression, so the button goes to the left of it. */
+  .help-button {
+    align-self: flex-start;
+    margin-top: 0;
+  }
+
+  .field {
+    margin-left: 52px;
   }
 
   .keypad {
@@ -456,5 +571,21 @@ body {
 
   .screen {
     padding: 36px 40px;
+  }
+
+  /* Side by side here too. */
+  .help {
+    max-width: 860px;
+  }
+
+  .help-content {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 40px;
+    padding: 0 32px 32px;
+  }
+
+  .help-header {
+    grid-column: 1 / -1;
+    padding-top: 24px;
   }
 }

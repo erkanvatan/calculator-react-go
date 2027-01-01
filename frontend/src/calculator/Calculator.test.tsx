@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { Calculator } from './Calculator.tsx'
@@ -733,6 +733,199 @@ describe('undo', () => {
   })
 })
 
+describe('an operator right after another one', () => {
+  test.each([
+    ['5+*', '5 × '],
+    ['5-/', '5 ÷ '],
+    ['5*+', '5 + '],
+    ['5+-', '5 − '],
+    // Both go, or the plus would sit behind the ×.
+    ['5*-+', '5 + '],
+    // These start a negative number.
+    ['5*-', '5 × −'],
+    ['5--', '5 − −'],
+    ['2^-', '2^−'],
+  ])('%s gives "%s"', async (keys, want) => {
+    await user.keyboard(keys)
+
+    expect(input().value).toBe(want)
+    expect(input().selectionStart).toBe(want.length)
+  })
+
+  test('takes its place from the keys on screen and in the middle too', async () => {
+    await press('5', 'Add', '3')
+    input().setSelectionRange(4, 4)
+
+    await press('Multiply')
+
+    expect(input().value).toBe('5 × 3')
+    expect(input().selectionStart).toBe(4)
+  })
+
+  test('comes back with undo', async () => {
+    await user.keyboard('5+*')
+
+    await press('Undo')
+
+    expect(input().value).toBe('5 + ')
+  })
+
+  test('stays when it is pasted with more text', async () => {
+    await user.keyboard('5+')
+
+    await user.paste('*3')
+
+    expect(input().value).toBe('5 + ×3')
+  })
+})
+
+describe('help', () => {
+  const dialog = () => screen.getByRole<HTMLDialogElement>('dialog', { name: 'Help' })
+
+  beforeEach(() => {
+    // jsdom has the element, but not these.
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true
+    }
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false
+    }
+  })
+
+  test('opens from its button and says how the keys and the keyboard work', async () => {
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    await press('Help')
+
+    const { getByText, getByRole } = within(dialog())
+    expect(getByRole('img', { name: 'Percent' })).toBeDefined()
+    expect(getByText('Percent: 50% = 0.5, and 200 + 10% = 220')).toBeDefined()
+    expect(getByText('Ctrl+Y')).toBeDefined()
+  })
+
+  test('keeps keys away from the expression while it is open', async () => {
+    await user.keyboard('1+2')
+    await press('Help')
+
+    fireEvent.keyDown(dialog(), { key: 'Escape' })
+    fireEvent.keyDown(dialog(), { key: '=' })
+    fireEvent.keyDown(dialog(), { key: 'z', ctrlKey: true })
+
+    expect(input().value).toBe('1 + 2')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  test('an Escape held to close it does not clear the expression', async () => {
+    await user.keyboard('1+2')
+
+    fireEvent.keyDown(input(), { key: 'Escape', repeat: true })
+
+    expect(input().value).toBe('1 + 2')
+  })
+
+  test('an undo by the browser does not change the expression behind it', async () => {
+    await user.keyboard('1+2')
+    await press('Help')
+
+    const undo = new InputEvent('beforeinput', { inputType: 'historyUndo', cancelable: true })
+    input().dispatchEvent(undo)
+
+    expect(undo.defaultPrevented).toBe(true)
+    expect(input().value).toBe('1 + 2')
+  })
+
+  test('stays open when text selected in it ends outside', async () => {
+    await press('Help')
+
+    fireEvent.mouseDown(screen.getByRole('heading', { name: 'On screen' }))
+    fireEvent.click(dialog())
+
+    expect(dialog().open).toBe(true)
+  })
+
+  test('closes on a click outside, but not inside', async () => {
+    await press('Help')
+
+    await user.click(screen.getByRole('heading', { name: 'On screen' }))
+    expect(dialog().open).toBe(true)
+
+    await user.click(dialog())
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('the keys on screen, for a screen reader', () => {
+  const announcement = () => document.querySelector('[aria-live="polite"]')!.firstChild!
+  const spoken = () => announcement().textContent
+
+  test('say what they typed', async () => {
+    await press('7')
+    expect(spoken()).toBe('7')
+
+    await press('Multiply')
+    expect(spoken()).toBe('Multiply')
+  })
+
+  test('say the same digit twice', async () => {
+    await press('7')
+    const first = announcement()
+
+    await press('7')
+
+    expect(announcement()).not.toBe(first)
+  })
+
+  test('say what is gone', async () => {
+    await press('1', 'Add', '2', 'Backspace')
+    expect(spoken()).toBe('Deleted: 2')
+
+    await press('Backspace')
+    expect(spoken()).toBe('Deleted: Add')
+
+    await press('Undo')
+    expect(spoken()).toBe('1 + ')
+
+    await press('Clear')
+    expect(spoken()).toBe('Cleared')
+  })
+
+  test('say only what is gone when the operator after it loses its spaces', async () => {
+    await user.keyboard('5+3')
+    input().setSelectionRange(1, 1)
+
+    await press('Backspace')
+
+    expect(input().value).toBe('+3')
+    expect(spoken()).toBe('Deleted: 5')
+  })
+
+  test('say that the calculation stopped', async () => {
+    holdNextReply()
+    await user.keyboard('1+2{Enter}')
+
+    await press('Clear')
+
+    expect(spoken()).toBe('Stopped')
+  })
+
+  test('leave typing on a keyboard to the field', async () => {
+    await user.keyboard('12')
+
+    expect(spoken()).toBe('')
+  })
+})
+
+test('copies the whole answer, with a minus that other programs read', async () => {
+  await user.keyboard('-3{Enter}')
+  await vi.waitFor(() => expect(outcome()).toBe('−3'))
+  const answer = screen.getByText('−3', { selector: '.group' })
+  const clipboardData = { setData: vi.fn() }
+
+  fireEvent.copy(answer, { clipboardData })
+
+  expect(clipboardData.setData).toHaveBeenCalledWith('text/plain', '-3')
+})
+
 test('marks a rounded answer without changing its text', async () => {
   fetchMock.mockResolvedValueOnce(result(1 / 3))
 
@@ -903,7 +1096,7 @@ describe('errors', () => {
   })
 
   test('a missing number puts the cursor where it goes, so typing fixes it', async () => {
-    await user.keyboard('2+/3')
+    await user.paste('2+/3')
     await press('Equals')
     expect(outcome()).toBe('Add a number between "+" and "÷"')
 
@@ -1092,6 +1285,41 @@ describe('while an answer is on its way', () => {
     await vi.waitFor(() => expect(outcome()).toBe('Cannot divide by zero'))
     expect(input().value).toBe('1 ÷ 0')
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  test('shows the keys that wait, up to one that cannot', async () => {
+    const reply = holdNextReply()
+    await user.keyboard('1+2{Enter}*4')
+    await vi.waitFor(() => expect(outcome()).toBe('Calculating… Then "×4". Press C to stop.'))
+
+    await press('Square root', '9')
+    expect(outcome()).toBe('Calculating… Then "×4√(9". Press C to stop.')
+
+    await user.keyboard('{ArrowLeft}7')
+    expect(outcome()).toBe('Calculating… Then "×4√(9". Press C to stop.')
+
+    reply(result(3))
+    await vi.waitFor(() => expect(input().value).toBe('3 × 4√(9'))
+  })
+
+  test('shows the keys that still wait after the next submit', async () => {
+    const reply = holdNextReply()
+    holdNextReply()
+    await user.keyboard('1+2{Enter}*4{Enter}+5')
+
+    reply(result(3))
+
+    await vi.waitFor(() => expect(outcome()).toBe('Calculating… Then "+5". Press C to stop.'))
+    expect(input().value).toBe('3 × 4')
+  })
+
+  test('shows only the last of many waiting keys', async () => {
+    holdNextReply()
+    await user.keyboard('1+2{Enter}*1234567890123456789012')
+
+    await vi.waitFor(() =>
+      expect(outcome()).toBe('Calculating… Then "…3456789012". Press C to stop.'),
+    )
   })
 
   test('says so only if it takes long', async () => {

@@ -24,7 +24,15 @@ export function Answer({ value }: { value: number }) {
     RAISED * (exponent?.length ?? 0) +
     (isRounded ? ABOUT : 0)
   return (
-    <span className="result" style={{ '--length': length } as CSSProperties}>
+    <span
+      className="result"
+      style={{ '--length': length } as CSSProperties}
+      onCopy={(event) => {
+        event.preventDefault()
+        // All of it, because a double click leaves out the minus. And other programs do not read a − in a number.
+        event.clipboardData.setData('text/plain', text.replaceAll('−', '-'))
+      }}
+    >
       {isRounded && <span className="about" role="img" aria-label="about" />}
       {groups.map((group, index) => (
         <span key={index} className="group">

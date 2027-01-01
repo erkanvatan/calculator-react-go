@@ -68,6 +68,19 @@ export function leaveOperator(text: string, cursor: number): number {
   return cursor
 }
 
+/**
+ * Where the text starts that a new one takes the place of. After "5 + ", a × replaces the +, as on other
+ * calculators. A minus only does that to a +, where the answer stays the same. 5 × −3 and 5 − −3 need theirs.
+ */
+export function startOfReplaced(text: string, cursor: number, added: string): number {
+  const before = text.slice(0, cursor)
+  if (added === '−') {
+    return before.endsWith(' + ') ? cursor - 3 : cursor
+  }
+  const operator = /^[+×÷]$/.test(added) ? / [+−×÷] −?$/.exec(before) : null
+  return operator?.index ?? cursor
+}
+
 /** What one Backspace or Delete removes. An operator goes together with its spaces, and a root with its bracket. */
 export function rangeToDelete(text: string, from: number, direction: 'back' | 'forward'): Range {
   const cursor = leaveOperator(text, from)

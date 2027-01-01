@@ -7,98 +7,38 @@ import {
   type ChangeEvent,
   type CSSProperties,
   type MouseEvent,
-  type ReactNode,
 } from 'react'
 import { flushSync } from 'react-dom'
 import { ApiError, MathError } from '../api/client.ts'
 import { cursorAt, ExpressionError, type Range } from '../expression/errors.ts'
 import { closeBrackets, parse } from '../expression/parse.ts'
-import { clean, leaveOperator, rangeToDelete, tidy } from '../expression/tidy.ts'
+import { toKeySymbols } from '../expression/symbols.ts'
+import { clean, leaveOperator, rangeToDelete, startOfReplaced, tidy } from '../expression/tidy.ts'
 import { Answer } from './Answer.tsx'
 import './calculator.css'
 import { continueFrom } from './continueFrom.ts'
 import { evaluate } from './evaluate.ts'
+import { Help } from './Help.tsx'
+import { BACKSPACE, EQUALS, KEYS, LOST, type Key } from './keys.tsx'
 import { loadText, saveText } from './savedText.ts'
 import { useHold } from './useHold.ts'
 import { endOfChange, useUndo } from './useUndo.ts'
 
 type Outcome =
   | { kind: 'none' }
-  | { kind: 'loading'; calls: AbortController }
+  | { kind: 'loading'; calls: AbortController; waitingText: string }
   | { kind: 'result'; value: number }
   | { kind: 'error'; message: string; inExpression: boolean }
-
-type Key = {
-  /** What the key types, unless it has an action. */
-  text: string
-  action?: 'clear' | 'backspace' | 'undo' | 'submit' | 'lost'
-  /** For screen readers, which may skip or misread a symbol. */
-  name?: string
-  /** What the key shows, if that is not its text. */
-  face?: ReactNode
-  /** Shows on hover, for keys that are not clear on their own. */
-  hint?: string
-}
-
-/** The root key types all of this at once. */
-const ROOT = '√('
-
-const BACKSPACE: Key = {
-  text: '⌫',
-  name: 'Backspace',
-  action: 'backspace',
-  face: <Icon path="M9 5h12v14H9l-6-7zM12 9l6 6M18 9l-6 6" />,
-}
-const EQUALS: Key = { text: '=', name: 'Equals', action: 'submit' }
-/**
- * Stands for something that cannot wait for the answer, like a paste or an arrow key. What comes after it
- * would go in the wrong place, and give a wrong answer.
- */
-const LOST: Key = { text: '', action: 'lost' }
-
-const KEYS: Key[] = [
-  { text: 'C', name: 'Clear', action: 'clear', hint: 'Clear (Esc)' },
-  { text: '(', name: 'Open bracket' },
-  { text: ')', name: 'Close bracket' },
-  BACKSPACE,
-  {
-    text: ROOT,
-    name: 'Square root',
-    // The font has no root sign.
-    face: <Icon path="M4 13l3-2 4 8 4-14h6" />,
-    hint: '√(9) = 3. You can also type sqrt.',
-  },
-  { text: '^', name: 'Power', face: <span className="raised-sign">^</span>, hint: '2^3 = 8' },
-  { text: '%', name: 'Percent', hint: '50% = 0.5, and 200 + 10% = 220' },
-  { text: '÷', name: 'Divide' },
-  { text: '7' },
-  { text: '8' },
-  { text: '9' },
-  { text: '×', name: 'Multiply' },
-  { text: '4' },
-  { text: '5' },
-  { text: '6' },
-  { text: '−', name: 'Subtract' },
-  { text: '1' },
-  { text: '2' },
-  { text: '3' },
-  { text: '+', name: 'Add' },
-  {
-    text: 'undo',
-    name: 'Undo',
-    action: 'undo',
-    face: <Icon path="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H9" />,
-    hint: 'Undo (Ctrl+Z)',
-  },
-  { text: '0' },
-  { text: '.', name: 'Decimal point' },
-  EQUALS,
-]
 
 const NO_OUTCOME: Outcome = { kind: 'none' }
 
 /** Also in the CSS, for the undo key. */
 const SLOW_MS = 200
+
+/** More would need a third line on the smallest phones, and push the keys down. */
+const MAX_WAITING_SHOWN = 10
+
+const EXAMPLE = 'Try (200 + 10%) × 2'
 
 export function Calculator() {
   const { text, change, go, canUndo } = useUndo(loadText)
@@ -106,6 +46,8 @@ export function Calculator() {
   const [attempt, setAttempt] = useState(0)
   const input = useRef<HTMLTextAreaElement>(null)
   const mirror = useRef<HTMLDivElement>(null)
+  const help = useRef<HTMLDialogElement>(null)
+  const [spoken, setSpoken] = useState({ text: '', count: 0 })
   /** What people press while the calls run. */
   const waiting = useRef<Key[]>([])
   /** Where the app has just typed the bracket of a root. */
@@ -124,10 +66,10 @@ export function Calculator() {
   }
 
   /** Undo (-1) or redo (1). */
-  function travel(step: -1 | 1) {
+  function travel(step: -1 | 1): string | undefined {
     if (loading) {
-      waiting.current.push(LOST)
-      return
+      wait(LOST)
+      return undefined
     }
     const newText = flushSync(() => {
       const restored = go(step)
@@ -136,9 +78,11 @@ export function Calculator() {
       }
       return restored
     })
-    if (newText !== undefined) {
-      select(cursorAt(endOfChange(text, newText)))
+    if (newText === undefined) {
+      return undefined
     }
+    select(cursorAt(endOfChange(text, newText)))
+    return newText || 'Empty'
   }
 
   async function submit() {
@@ -149,7 +93,7 @@ export function Calculator() {
     }
     const calls = new AbortController()
     setAttempt(attempt + 1)
-    setOutcome({ kind: 'loading', calls })
+    setOutcome({ kind: 'loading', calls, waitingText: textOf(waiting.current) })
     try {
       const closed = closeBrackets(text)
       const expression = parse(closed)
@@ -168,11 +112,20 @@ export function Calculator() {
     playWaitingKeys()
   }
 
+  /** Keeps a key until the answer is there, and shows it, so it does not look lost. */
+  function wait(key: Key) {
+    if (waiting.current.at(-1) === LOST) {
+      return
+    }
+    waiting.current.push(key)
+    const waitingText = textOf(waiting.current)
+    setOutcome((now) => (now.kind === 'loading' ? { ...now, waitingText } : now))
+  }
+
   /** Does what people pressed during the calls. After another submit, the rest waits for that answer. */
   function playWaitingKeys() {
     for (let key = waiting.current.shift(); key !== undefined; key = waiting.current.shift()) {
       if (key.action === 'lost') {
-        waiting.current = []
         return
       }
       latest.current(key)
@@ -195,34 +148,40 @@ export function Calculator() {
   }
 
   /** Stops the calls if there are any, and keeps the expression. If not, empties the field. */
-  function cancelOrClear() {
+  function cancelOrClear(): string {
     if (outcome.kind === 'loading') {
       outcome.calls.abort()
       waiting.current = []
       setOutcome(NO_OUTCOME)
-      return
+      return 'Stopped'
     }
     edit('')
+    return 'Cleared'
   }
 
-  function press(key: Key) {
+  /** Returns what it did, in words, unless that shows up as an outcome. */
+  function press(key: Key): string | undefined {
     if (key.action === 'clear') {
-      cancelOrClear()
-    } else if (key.action === 'undo') {
-      travel(-1)
-    } else if (loading) {
+      return cancelOrClear()
+    }
+    if (key.action === 'undo') {
+      return travel(-1)
+    }
+    if (loading) {
       const last = waiting.current.at(-1)
       // Right after a submit, another one has nothing new to submit.
       if (key.action !== 'submit' || (last !== undefined && last.action !== 'submit')) {
-        waiting.current.push(key)
+        wait(key)
       }
     } else if (key.action === 'submit') {
       void submit()
     } else if (key.action === 'backspace') {
-      deleteAtCursor('back')
+      return deleteAtCursor('back')
     } else {
       typeText(key.text)
+      return key.name ?? key.text
     }
+    return undefined
   }
 
   // Keys that waited run one after another, and each one needs the text that the last one left.
@@ -231,18 +190,31 @@ export function Calculator() {
     latest.current = press
   })
 
-  const holdBackspace = useHold(() => press(BACKSPACE))
+  /**
+   * A screen reader says nothing when a button changes a field somewhere else, so this says what happened.
+   * The answer and the errors have their own place for that.
+   */
+  function pressOnScreen(key: Key) {
+    const done = press(key)
+    if (done !== undefined) {
+      setSpoken(({ count }) => ({ text: done, count: count + 1 }))
+    }
+  }
 
-  function deleteAtCursor(direction: 'back' | 'forward') {
+  const holdBackspace = useHold(() => pressOnScreen(BACKSPACE))
+
+  function deleteAtCursor(direction: 'back' | 'forward'): string | undefined {
     const field = input.current!
     if (field.selectionStart === field.selectionEnd) {
       const { start, end } = rangeToDelete(text, field.selectionStart, direction)
       if (start === end) {
-        return
+        return undefined
       }
       field.setSelectionRange(start, end)
     }
+    const deleted = text.slice(field.selectionStart, field.selectionEnd).trim()
     replaceSelection('')
+    return `Deleted: ${KEYS.find((key) => key.text === deleted)?.name ?? deleted}`
   }
 
   function typeText(added: string) {
@@ -264,7 +236,7 @@ export function Calculator() {
   /** Types at the cursor if nothing is selected. */
   function replaceSelection(added: string) {
     const { selectionStart, selectionEnd } = input.current!
-    const start = leaveOperator(text, selectionStart)
+    const start = startOfReplaced(text, leaveOperator(text, selectionStart), added)
     const end = leaveOperator(text, selectionEnd)
     enter(text.slice(0, start) + added + text.slice(end), start + added.length)
   }
@@ -337,9 +309,15 @@ export function Calculator() {
   }
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (help.current!.open) {
+      return
+    }
     const focused = document.activeElement
     if (event.key === 'Escape') {
-      cancelOrClear()
+      // A key held to close the help goes on after it is closed.
+      if (!event.repeat) {
+        cancelOrClear()
+      }
     } else if (event.ctrlKey || event.metaKey || event.altKey) {
       const key = event.key.toLowerCase()
       const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey)
@@ -347,13 +325,13 @@ export function Calculator() {
         event.preventDefault()
         travel(isRedo ? 1 : -1)
       } else if (loading && key === 'backspace') {
-        waiting.current.push(LOST)
+        wait(LOST)
       }
     } else if (event.key === '=' || (event.key === 'Enter' && !(focused instanceof HTMLButtonElement))) {
       event.preventDefault()
       press(EQUALS)
     } else if (loading && /^(Dead|Delete|Home|End|Arrow.*)$/.test(event.key)) {
-      waiting.current.push(LOST)
+      wait(LOST)
     } else if (/^([^ ]|Backspace|Dead)$/.test(event.key)) {
       if (loading) {
         // The field is locked, so the browser types nothing.
@@ -368,6 +346,11 @@ export function Calculator() {
   })
 
   const onBeforeInput = useEffectEvent((event: InputEvent) => {
+    if (help.current!.open) {
+      // Only an undo gets here then, because it does not need the focus.
+      event.preventDefault()
+      return
+    }
     // Undo can also come from a menu, or from shaking a phone.
     if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
       event.preventDefault()
@@ -431,12 +414,23 @@ export function Calculator() {
       <form className="calculator" aria-busy={loading}>
         <div className="screen" onClick={focusUnlessSelecting}>
           <h1 className="title">Calculator</h1>
+          <button
+            type="button"
+            className="key small-key help-button"
+            aria-label="Help"
+            aria-haspopup="dialog"
+            title="Help"
+            onMouseDown={keepFocusInInput}
+            onClick={() => help.current!.showModal()}
+          >
+            ?
+          </button>
           <label className="visually-hidden" htmlFor="expression">
             Expression
           </label>
           <div
             className="field"
-            style={{ '--length': lengthInDigits(text) } as CSSProperties}
+            style={{ '--length': lengthInDigits(text || EXAMPLE) } as CSSProperties}
           >
             {/* Takes as many lines as the text needs, and the field on top of it follows. */}
             <div ref={mirror} className="expression mirror" aria-hidden="true">
@@ -447,10 +441,10 @@ export function Calculator() {
               id="expression"
               className="expression"
               rows={1}
-              placeholder="Try (200 + 10%) × 2"
+              placeholder={EXAMPLE}
               value={text}
               onChange={type}
-              onPaste={() => loading && waiting.current.push(LOST)}
+              onPaste={() => loading && wait(LOST)}
               onScroll={(event) => markCutEdges(event.currentTarget)}
               readOnly={loading}
               aria-invalid={failed && outcome.inExpression}
@@ -477,14 +471,19 @@ export function Calculator() {
               title={key.hint}
               // Not `disabled`, which would drop the focus of someone who tabs to the keys.
               aria-disabled={key.action === 'undo' && (loading || !canUndo)}
-              onClick={() => press(key)}
+              onClick={() => pressOnScreen(key)}
               {...(key.action === 'backspace' && holdBackspace)}
             >
               {key.face ?? key.text}
             </button>
           ))}
         </div>
+        <div className="visually-hidden" aria-live="polite">
+          {/* A new key each time, so the same digit twice is announced twice. */}
+          <span key={spoken.count}>{spoken.text}</span>
+        </div>
       </form>
+      <Help ref={help} />
     </main>
   )
 }
@@ -538,7 +537,7 @@ function OutcomeText({ outcome }: { outcome: Outcome }) {
     case 'none':
       return null
     case 'loading':
-      return <Loading />
+      return <Loading waitingText={outcome.waitingText} />
     case 'error':
       return <span className="error">{outcome.message}</span>
     case 'result':
@@ -547,19 +546,18 @@ function OutcomeText({ outcome }: { outcome: Outcome }) {
 }
 
 /** Most answers are quick. Waiting first keeps this from flashing, and screen readers from reading it out. */
-function Loading() {
+function Loading({ waitingText }: { waitingText: string }) {
   const [isSlow, setIsSlow] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setIsSlow(true), SLOW_MS)
     return () => clearTimeout(timer)
   }, [])
-  return isSlow && <span className="loading">Calculating… Press C to stop.</span>
+  const next = waitingText && ` Then "${waitingText}".`
+  return isSlow && <span className="loading">Calculating…{next} Press C to stop.</span>
 }
 
-function Icon({ path }: { path: string }) {
-  return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={path} />
-    </svg>
-  )
+/** The last of the keys that will be played back. */
+function textOf(waiting: Key[]): string {
+  const text = toKeySymbols(waiting.map((key) => key.text).join(''))
+  return text.length > MAX_WAITING_SHOWN ? `…${text.slice(-MAX_WAITING_SHOWN)}` : text
 }

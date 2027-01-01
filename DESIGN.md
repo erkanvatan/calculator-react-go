@@ -134,6 +134,9 @@ A 2px line under the expression turns navy while the field has the focus.
   fade. Keys that are not clear on their own have a hint on hover. In high contrast mode the icons use the system color.
 - **Expression:** a plain text field, right-aligned, with only the line under it. Its label is there for screen
   readers only. The example in it, `Try (200 + 10%) × 2`, shows brackets and percent.
+- **Help:** a 44px `?` key in the number key colors, on the title's line. Where the title is hidden, it sits to the left
+  of the expression. It opens a white panel over the dimmed page, with small copies of the keys next to what they do. On a
+  wide screen the keys are on the left and the keyboard is on the right. Its text is 16px.
 - **Message:** errors and the loading text sit right under the expression. An error says what to do next.
 
 ## Do's and Don'ts

@@ -74,6 +74,11 @@ and it is merged to `main`.
   - Save the current text in `sessionStorage`. Not the answer or the undo steps.
   - Done when: a reload in a real browser brings the text back, with the cursor at the end.
 
+- [x] **Fix what the fourth design critique found.** `feat/calculator-critique-fixes-4`
+  - An operator replaces the one before it. A help button. Copied answers have a plain minus. Keys that wait for a slow
+    answer show on screen. Screen readers say what the keys on screen did.
+  - Done when: each of these works in a real browser, from 1440px down to 320px, also with a slow server.
+
 - [ ] **7. Docker.** `feat/docker`
   - Go serves the built frontend from `STATIC_DIR`. Multi-stage `Dockerfile`, `.dockerignore`, `make docker`.
   - Tests: the page and the API are both served, and an unknown `/api/` path still returns JSON.

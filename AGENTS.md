@@ -118,11 +118,14 @@ From loosest to tightest:
 
 - Run calls one at a time, left side first. Stop at the first error. Never show a partial answer.
 - An expression that is only a number needs no call.
+- An operator typed right after another one takes its place: `5 +` and then `×` gives `5 ×`. A `−` only
+  replaces a `+`. After `×`, `÷` or `−` it starts a negative number, as in `5 × −3`.
 - Lock the input while calls run. Keys pressed then wait, and are played back when the answer lands, so fast typing
   loses nothing. An error or a stop drops them. A paste, undo, Delete or an arrow key cannot wait, so it does nothing,
   and what comes after it is dropped too. That is better than a wrong answer. A second submit of the same expression
   does nothing. Escape and `C` still work: they stop the calls and keep the expression.
-- The loading text shows after 200ms, so quick answers do not flash or get read out.
+- The loading text shows after 200ms, so quick answers do not flash or get read out. It also shows the last 10 of
+  the keys that wait.
 - Changing the expression removes the old answer or error.
 - Typing right after an answer works like other calculators. An operator, `^` or `%` carries on from the answer. A
   number, `(` or `√` starts again. An answer below zero goes in brackets before `^` or `%`, so `−3` and then `^2`
@@ -136,10 +139,12 @@ From loosest to tightest:
 - Submitting an empty expression does nothing.
 - Round only the final answer, to 12 significant digits, only for display. Never round away whole digits.
   Past 2^53 a float64 is not exact, so show a power of ten, like `1.21932097668 × 10^16`.
-  A rounded answer gets a `≈` in front, but not for float noise: `0.1 + 0.2` is plain `0.3`. Copied text has no `≈`.
+  A rounded answer gets a `≈` in front, but not for float noise: `0.1 + 0.2` is plain `0.3`. Copied text has no
+  `≈`, and a plain `-` for a minus, which other programs can read. Copying part of the answer copies all of it.
 - Buttons and keyboard both work. Enter and `=` submit. Escape clears.
 - The app keeps its own undo, because the browser cannot undo what a script types. The undo key and Ctrl+Z take back
   one change at a time, also a clear. Ctrl+Shift+Z and Ctrl+Y do it again. Undo brings back text, not answers.
+  There is no redo button on screen. Redo only works from the keyboard.
 - A reload keeps the expression, with the cursor at the end. It lives in `sessionStorage`, so each tab has its own.
   The answer and the undo steps are not kept. If the browser blocks storage, a reload starts empty.
 - The root key types `√(`, and so does typing `sqrt`. A `(` typed right after `sqrt` is not added twice. One Backspace
@@ -147,10 +152,13 @@ From loosest to tightest:
 - `+ − × ÷` get spaces around them, so a long expression wraps there and not inside a number. A minus sign does not.
   Backspace and Delete remove an operator together with its spaces.
 - Holding the backspace key on screen repeats it.
-- Typing works wherever the focus is on the page.
+- Typing works wherever the focus is on the page, but not while the help is open.
+- A `?` button opens the help, on every screen size. It says what the keys do and lists the keyboard shortcuts. The
+  key hints come from the same list as the hints on hover. Escape, the close button or a click outside closes it.
 - Typed and pasted symbols show like the keys: `*` and `x` as `×`, `/` as `÷`, `-` as `−`, `²` as `^2`,
   `sqrt` as `√`. A pasted `=` at the end is dropped, and pasted lines become one line.
-- The input has a label. Results and errors are announced to screen readers.
+- The input has a label. Results and errors are announced to screen readers. So is what a key on
+  screen did, like `Deleted: 5`. Typing on a keyboard is not, because the field does that itself.
 - Usable at 320px wide, with touch targets of at least 44px. The input does not open the phone keyboard.
 
 ## Running it
