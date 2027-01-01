@@ -108,7 +108,8 @@ From loosest to tightest:
 
 - Run calls one at a time, left side first. Stop at the first error. Never show a partial answer.
 - An expression that is only a number needs no call.
-- Block a second submit while one is running.
+- Lock the input and the keys while calls run. This also blocks a second submit.
+- Changing the expression removes the old answer or error.
 - Each call times out after 5 seconds.
 - Show the backend's `message` for API errors. Show a plain message when the server is down or the reply is not JSON.
 - Keep the expression on screen after an error, so the user can fix it.

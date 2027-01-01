@@ -1,0 +1,220 @@
+@font-face {
+  font-family: 'Sono';
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('../fonts/sono-latin.woff2') format('woff2');
+}
+
+:root {
+  --paper: #f8fbfd;
+  --grid: #cfe0ec;
+  --ink: #1d3291;
+  --ink-wash: #e3ebf8;
+  --pencil: #3a4152;
+  --red-pen: #c22138;
+
+  /* One square of the paper. Everything is a whole number of squares, so it all sits on the
+     lines. At 320px wide, this leaves 16px on each side. */
+  --columns: 12;
+  --cell: clamp(24px, round(down, (100vw - 32px) / var(--columns), 1px), 32px);
+}
+
+*,
+*::before {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--pencil);
+  font-family: 'Sono', ui-monospace, monospace;
+}
+
+.page {
+  min-height: 100dvh;
+  padding-block: var(--cell);
+  overflow: clip;
+}
+
+.calculator {
+  position: relative;
+  isolation: isolate;
+  width: calc(var(--columns) * var(--cell));
+  margin-inline: auto;
+}
+
+/* The squared paper. It hangs off the calculator and not the page, so the lines always meet it. */
+.calculator::before {
+  content: '';
+  position: absolute;
+  inset: calc(-100 * var(--cell));
+  z-index: -1;
+  background:
+    /* The margin line, two squares to the left. */
+    linear-gradient(var(--red-pen), var(--red-pen)) calc(98 * var(--cell)) 0 / 1px 100% no-repeat,
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / var(--cell) var(--cell),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / var(--cell) var(--cell);
+}
+
+.title,
+.label {
+  display: block;
+  margin: 0;
+  line-height: var(--cell);
+}
+
+.title {
+  height: calc(2 * var(--cell));
+  color: var(--ink);
+  font-size: calc(0.9 * var(--cell));
+  font-weight: 600;
+}
+
+/* One character per square. */
+.expression,
+.result {
+  font-size: calc(1.3 * var(--advance));
+  letter-spacing: calc(var(--advance) - 1ch);
+  text-indent: calc((var(--advance) - 1ch) / 2);
+  color: var(--ink);
+}
+
+.expression {
+  --advance: var(--cell);
+  display: block;
+  width: 100%;
+  height: calc(2 * var(--cell));
+  padding: var(--cell) 0 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: none;
+  /* A border would push the text off the line. */
+  box-shadow: 0 2px var(--ink);
+  font-family: inherit;
+  line-height: var(--cell);
+}
+
+.expression:focus-visible {
+  background: linear-gradient(var(--ink-wash), var(--ink-wash)) 0 100% / 100% var(--cell) no-repeat;
+  box-shadow: 0 4px var(--ink);
+}
+
+.outcome {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  min-height: calc(3 * var(--cell));
+  margin-bottom: var(--cell);
+}
+
+.result {
+  /* Two squares per character if that fits, else one, else shrink to fit. */
+  --fit: calc(var(--columns) / var(--length));
+  --squares: min(2, max(round(down, var(--fit), 1), min(1, var(--fit))));
+  --advance: calc(var(--squares) * var(--cell));
+  width: calc(var(--length) * var(--advance));
+  border-bottom: 5px double var(--ink);
+  font-weight: 600;
+  line-height: var(--advance);
+  white-space: nowrap;
+}
+
+.error,
+.loading {
+  width: 100%;
+  font-size: 1.0625rem;
+  line-height: var(--cell);
+}
+
+.error {
+  color: var(--red-pen);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* Most answers are quick. Waiting first keeps this from flashing. */
+.loading {
+  animation: appear 1ms 200ms both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: calc(2 * var(--cell));
+}
+
+.key {
+  /* Neighbours share one line, and it covers the line on the paper. */
+  margin: 0 -1px -1px 0;
+  padding: 0;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: calc(0.95 * var(--cell));
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.key-command,
+.key-equals {
+  font-size: calc(1.2 * var(--cell));
+}
+
+.key-command {
+  background: var(--ink-wash);
+}
+
+.key-equals {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+@media (hover: hover) {
+  .key:hover {
+    text-decoration: underline;
+  }
+}
+
+.key:active {
+  background: var(--grid);
+  color: var(--ink);
+}
+
+.key:focus-visible {
+  position: relative;
+  outline: 3px solid var(--ink);
+  outline-offset: -7px;
+}
+
+.key-equals:focus-visible {
+  outline-color: var(--paper);
+}
+
+.key[aria-disabled='true'] {
+  cursor: default;
+}
+
+.icon {
+  display: block;
+  width: 1.2em;
+  margin-inline: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}

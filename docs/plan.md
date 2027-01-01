@@ -30,7 +30,7 @@ and it is merged to `main`.
   - Tests: call order and bodies, stop at first error, no calls for a lone number, timeout, server down, non-JSON reply.
   - Done when: `2 + 3 * 4` calls `/multiply`, then `/add`, and gives `14`.
 
-- [ ] **4. Frontend: calculator screen.** `feat/calculator-ui`
+- [x] **4. Frontend: calculator screen.** `feat/calculator-ui`
   - Run `/frontend-design` first. Input, keypad, result, errors, loading state, mobile layout.
   - Vite proxy and `make dev`.
   - Tests: buttons, keyboard, result, syntax error, API error, no double submit, rounding.

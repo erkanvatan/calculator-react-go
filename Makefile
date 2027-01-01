@@ -1,4 +1,14 @@
-.PHONY: test lint check
+.PHONY: dev dev-backend dev-frontend test lint check
+
+# -j2 runs both at once, and Ctrl+C stops both.
+dev: frontend/node_modules
+	$(MAKE) -j2 dev-backend dev-frontend
+
+dev-backend:
+	cd backend && go run ./cmd/server
+
+dev-frontend:
+	cd frontend && npm run dev
 
 test: frontend/node_modules
 	cd backend && go test ./...
