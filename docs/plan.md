@@ -12,7 +12,7 @@ and it is merged to `main`.
   - Add `.gitignore`. Commit it with the docs and the `git-commit` skill.
   - Done when: `git log` shows one commit and the tree is clean. There is no `make check` yet.
 
-- [ ] **1. Backend: basic operations.** `feat/backend-basic-operations`
+- [x] **1. Backend: basic operations.** `feat/backend-basic-operations`
   - Go module, `calc` with the four basic operations, their endpoints, all shared error handling, and the server.
   - `Makefile` with the backend parts of `test`, `lint` and `check`.
   - Tests: each operation, divide by zero, overflow, and each 400, 404, 405 and 413 case.

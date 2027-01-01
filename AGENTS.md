@@ -71,6 +71,7 @@ Success is `200` with `{"result":5}`. Every error under `/api/` is JSON too:
 | 422    | `negative_square_root`| square root of a negative number                                         |
 | 422    | `undefined_result`    | no real answer, such as `(-8) ^ 0.5`                                     |
 | 422    | `result_out_of_range` | the answer overflows a float64                                           |
+| 500    | `internal_error`      | a bug in the server                                                      |
 
 - A bad field is missing, null, unknown, not a number, or too big for a float64. Never read a missing field as `0`.
 - Numbers are float64. The API returns the raw value. `0 ^ 0` is `1`.
