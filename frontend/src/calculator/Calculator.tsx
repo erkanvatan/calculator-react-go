@@ -16,11 +16,11 @@ import { toKeySymbols } from '../expression/symbols.ts'
 import { clean, leaveOperator, rangeToDelete, startOfReplaced, tidy } from '../expression/tidy.ts'
 import { Answer } from './Answer.tsx'
 import './calculator.css'
-import { continueFrom } from './continueFrom.ts'
+import { continueFrom, rootOf } from './continueFrom.ts'
 import { evaluate } from './evaluate.ts'
 import { toPlainText } from './formatResult.ts'
 import { Help } from './Help.tsx'
-import { BACKSPACE, EQUALS, KEYS, LOST, type Key } from './keys.tsx'
+import { BACKSPACE, EQUALS, KEYS, LOST, ROOT, type Key } from './keys.tsx'
 import { loadText, saveText } from './savedText.ts'
 import { useHold } from './useHold.ts'
 import { endOfChange, useUndo } from './useUndo.ts'
@@ -319,8 +319,11 @@ export function Calculator() {
     if (outcome.kind !== 'result' || input.current!.selectionStart !== text.length) {
       return false
     }
-    // A space alone does not say yet whether to carry on or to start again.
-    if (added.trim() !== '') {
+    if (added === ROOT) {
+      const root = rootOf(text, outcome.value)
+      enter(root, root.length)
+    } else if (added.trim() !== '') {
+      // A space alone does not say yet whether to carry on or to start again.
       const before = continueFrom(text, outcome.value, added)
       const newText = browserAddsIt ? before : before + added
       enter(newText, newText.length)

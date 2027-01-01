@@ -133,10 +133,11 @@ From loosest to tightest:
 - The loading text shows after 200ms, so quick answers do not flash or get read out. It also shows the last 10 of
   the keys that wait.
 - Changing the expression removes the old answer or error.
-- Typing right after an answer works like other calculators. An operator, `^` or `%` carries on from the answer. A
-  number, `(` or `√` starts again. An answer below zero goes in brackets before `^` or `%`, so `−3` and then `^2`
-  gives `9`. A rounded answer carries on with all its digits, like `0.3333333333333333`, but without float noise. An
-  answer with a power of ten cannot be typed, so then the old expression goes in brackets. A moved cursor or Backspace edits the old expression.
+- Typing right after an answer works like other calculators. An operator, `^` or `%` carries on from the answer. The
+  root key takes the root of the answer, so after `5` it gives `√(5)`. A number, `(` or a typed `sqrt` starts again. An
+  answer below zero goes in brackets before `^` or `%`, so `−3` and then `^2` gives `9`. A rounded answer carries on
+  with all its digits, like `0.3333333333333333`, but without float noise. An answer with a power of ten cannot be
+  typed, so then the old expression goes in brackets. A moved cursor or Backspace edits the old expression.
 - Each call times out after 5 seconds.
 - Show the backend's `message` for API errors. Show a plain message when the server is down or the reply is not JSON.
 - Keep the expression on screen after an error, so the user can fix it. A syntax error selects a wrong character,

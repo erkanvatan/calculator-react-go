@@ -85,6 +85,10 @@ and it is merged to `main`.
     The keys no longer move while typing wide digits on a phone.
   - Done when: each of these works in a real browser, from 1440px down to 320px.
 
+- [x] **Take the root of an answer.** `fix/root-of-answer`
+  - The root key right after an answer puts the answer in the root. Before, it threw the answer away.
+  - Done when: `2 + 3`, equals and then the root key gives `√(5)` in a real browser.
+
 - [ ] **7. Docker.** `feat/docker`
   - Go serves the built frontend from `STATIC_DIR`. Multi-stage `Dockerfile`, `.dockerignore`, `make docker`.
   - Tests: the page and the API are both served, and an unknown `/api/` path still returns JSON.

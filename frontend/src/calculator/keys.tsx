@@ -14,7 +14,7 @@ export type Key = {
 }
 
 /** The root key types all of this at once. */
-const ROOT = '√('
+export const ROOT = '√('
 
 export const BACKSPACE: Key = {
   text: '⌫',

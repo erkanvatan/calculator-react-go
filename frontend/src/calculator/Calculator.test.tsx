@@ -548,7 +548,7 @@ describe('typing after an answer', () => {
     ['a number starts again', '2+3', 5, '7+1', '7 + 1'],
     ['so does a number after a space', '2+3', 5, ' 7', '7'],
     ['a bracket starts again', '2+3', 5, '(1', '(1'],
-    ['a root starts again', '2+3', 5, 'sqrt(9', '√(9'],
+    ['a typed root starts again', '2+3', 5, 'sqrt(9', '√(9'],
     ['so does one in capitals', '2+3', 5, 'SQRT(9', '√(9'],
     ['and one without a bracket', '2+3', 5, 'sqrt9', '√(9'],
     ['so does a very small one', '1/10000000', 1e-7, '*2', '(1 ÷ 10000000) × 2'],
@@ -580,6 +580,21 @@ describe('typing after an answer', () => {
     await press('Multiply', '4')
 
     expect(input().value).toBe('5 × 4')
+  })
+
+  test.each([
+    ['an answer', '2+3', 5, '√(5)'],
+    ['a negative answer', '2-5', -3, '√(−3)'],
+    ['a rounded answer, with all its digits', '1/3', 1 / 3, '√(0.3333333333333333)'],
+    ['the old expression, if the answer has a power of ten', '9*9', 1e21, '√(9 × 9)'],
+  ])('the root key takes the root of %s', async (_, before, answer, want) => {
+    await solve(before, answer)
+
+    await press('Square root')
+
+    expect(input().value).toBe(want)
+    expect(input().selectionStart).toBe(want.length)
+    expect(outcome()).toBe('')
   })
 
   // jsdom has no keys like that, so this only sends the event that comes before the browser types.
@@ -1378,6 +1393,16 @@ describe('while an answer is on its way', () => {
     reply(result(3))
 
     await vi.waitFor(() => expect(input().value).toBe('√(9)'))
+  })
+
+  test('the root key can wait too, and takes the root of the answer', async () => {
+    const reply = holdNextReply()
+    await user.keyboard('1+2{Enter}')
+
+    await press('Square root')
+    reply(result(3))
+
+    await vi.waitFor(() => expect(input().value).toBe('√(3)'))
   })
 
   test('drops the waiting keys on an error, because they were meant for an answer', async () => {
