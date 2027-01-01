@@ -1,0 +1,71 @@
+# Build plan
+
+`AGENTS.md` is the spec. This file is the order we build it in: small slices, each tested and reviewed
+before the next one starts.
+
+Each slice follows the workflow in `AGENTS.md`. It is done when its "Done when" line is true, `make check` passes,
+and it is merged to `main`.
+
+## Slices
+
+- [x] **0. First commit.** Straight on `main`, because a branch needs something to rebase onto.
+  - Add `.gitignore`. Commit it with the docs and the `git-commit` skill.
+  - Done when: `git log` shows one commit and the tree is clean. There is no `make check` yet.
+
+- [ ] **1. Backend: basic operations.** `feat/backend-basic-operations`
+  - Go module, `calc` with the four basic operations, their endpoints, all shared error handling, and the server.
+  - `Makefile` with the backend parts of `test`, `lint` and `check`.
+  - Tests: each operation, divide by zero, overflow, and each 400, 404, 405 and 413 case.
+  - Done when: `curl` to `/api/v1/divide` returns a result, and a JSON error for zero.
+
+- [ ] **2. Frontend: read expressions.** `feat/expression-parser`
+  - Vite app with Vitest. Tokenizer and parser for numbers, `+ - * /`, brackets and unary minus.
+  - Add the frontend to `make test`, `lint` and `check`.
+  - Tests: order of operations, left to right, negatives, bad characters, missing brackets, empty input,
+    the length limit.
+  - Done when: valid text gives the right tree, and bad text gives a clear error.
+
+- [ ] **3. Frontend: get answers from the API.** `feat/expression-evaluator`
+  - API client, and the code that walks the tree and makes the calls.
+  - Tests: call order and bodies, stop at first error, no calls for a lone number, timeout, server down, non-JSON reply.
+  - Done when: `2 + 3 * 4` calls `/multiply`, then `/add`, and gives `14`.
+
+- [ ] **4. Frontend: calculator screen.** `feat/calculator-ui`
+  - Run `/frontend-design` first. Input, keypad, result, errors, loading state, mobile layout.
+  - Vite proxy and `make dev`.
+  - Tests: buttons, keyboard, result, syntax error, API error, no double submit, rounding.
+  - Done when: the four basic operations work in a real browser, at desktop width and at 320px.
+
+- [ ] **5. Backend: power, square root, percentage.** `feat/backend-advanced-operations`
+  - Tests: normal values, `0 ^ 0`, zero to a negative power, no real answer, overflow, root of a negative.
+  - Done when: all three endpoints match the API table in `AGENTS.md`.
+
+- [ ] **6. Frontend: power, square root, percentage.** `feat/frontend-advanced-operations`
+  - Add `^`, `%` and `sqrt( )` to the parser, the API calls and the keypad.
+  - Tests: every row of the expression table in `AGENTS.md`, plus nested `sqrt( )`.
+  - Done when: every row of that table gives its answer in a real browser.
+
+- [ ] **7. Docker.** `feat/docker`
+  - Go serves the built frontend from `STATIC_DIR`. Multi-stage `Dockerfile`, `.dockerignore`, `make docker`.
+  - Tests: the page and the API are both served, and an unknown `/api/` path still returns JSON.
+  - Done when: one `docker run` gives a working calculator on `:8080`, as a non-root user.
+
+- [ ] **8. Logo.** `feat/logo`
+  - Run `/logo-design` first. Make one SVG logo that fits the look of the calculator screen.
+  - Use it as the favicon, in place of the Vite default. Keep it readable at 16px, on light and dark browser tabs.
+  - Done when: the browser tab shows the logo, both in `make dev` and in the Docker container.
+
+- [ ] **9. README.** `docs/readme`
+  - Write it with `/create-readme`.
+  - Put the logo at the top. Use the same SVG file as the app, not a copy.
+  - What it is, how to run it, how to test it, API examples, and the main design choices with their trade-offs.
+  - Done when: every command in it has been run from a fresh clone and works.
+
+- [ ] **10. Demo.** `docs/demo`
+  - Run `/demo-gif` first. Record the real app in a browser with a Playwright script, then convert it with `ffmpeg`.
+  - Show a normal expression, one that uses the advanced operations, and an error. Keep it to 10-25 seconds.
+  - Commit `docs/demo.webp` and the script in `docs/demo/`. Git ignores the raw video.
+  - Put the demo near the top of the README, before the setup steps, with alt text that says what it shows.
+  - Add `make demo`. It starts the app, records, converts and stops the app. Add its needs to the README.
+  - Playwright is only for the demo. It must not end up in the Docker image.
+  - Done when: `make demo` rebuilds `docs/demo.webp` from scratch, the file is under 8 MB, and it plays in the README.
