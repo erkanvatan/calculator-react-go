@@ -389,6 +389,13 @@ export function Calculator() {
       } else if (loading && key === 'backspace') {
         wait(LOST)
       }
+    } else if ((loading || event.repeat) && event.key.toLowerCase() === 'c') {
+      // The loading text says to press C, and on a keyboard that is the letter. The stop unlocks the field, so
+      // without this the browser types the letter there, and a held key types even more.
+      event.preventDefault()
+      if (loading) {
+        say(cancelOrClear())
+      }
     } else if (event.key === '=' || (event.key === 'Enter' && !(focused instanceof HTMLButtonElement))) {
       event.preventDefault()
       press(EQUALS)

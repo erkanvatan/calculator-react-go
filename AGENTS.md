@@ -129,7 +129,7 @@ From loosest to tightest:
 - Lock the input while calls run. Keys pressed then wait, and are played back when the answer lands, so fast typing
   loses nothing. An error or a stop drops them. A paste, undo, Delete or an arrow key cannot wait, so it does nothing,
   and what comes after it is dropped too. That is better than a wrong answer. A second submit of the same expression
-  does nothing. Escape and `C` still work: they stop the calls and keep the expression.
+  does nothing. Escape, the `C` key and a typed `c` still work: they stop the calls and keep the expression.
 - The loading text shows after 200ms, so quick answers do not flash or get read out. It also shows the last 10 of
   the keys that wait.
 - Changing the expression removes the old answer or error.

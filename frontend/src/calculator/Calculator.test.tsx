@@ -1463,7 +1463,7 @@ describe('while an answer is on its way', () => {
     await vi.waitFor(() => expect(outcome()).toBe('3'))
   })
 
-  test.each(['{Escape}', 'Clear'])('%s stops it and keeps the expression', async (how) => {
+  test.each(['{Escape}', 'c', 'C', 'Clear'])('%s stops it and keeps the expression', async (how) => {
     fetchMock.mockImplementation(
       (_, init) =>
         new Promise((_, reject) => {
@@ -1481,6 +1481,15 @@ describe('while an answer is on its way', () => {
     expect(input().value).toBe('1 + 2 + 3')
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock.mock.lastCall![1]!.signal!.aborted).toBe(true)
+  })
+
+  test('a held c stops it and types nothing', async () => {
+    holdNextReply()
+    await user.keyboard('1+2{Enter}')
+
+    await user.keyboard('{c>3/}')
+
+    expect(input().value).toBe('1 + 2')
   })
 
   test.each([

@@ -93,7 +93,8 @@ Blue-grays, and one navy.
 
 ## Typography
 
-Figtree for everything, served from the app. The answer uses digits of equal width.
+Figtree for everything, served from the app. The answer uses the font's normal digits, because the `1` of equal
+width has a foot and looks like another font.
 
 The answer shrinks to fit its box and never wraps. Small gaps split its thousands, and an exponent is raised. A
 rounded answer has a small, muted `≈` in front. Operators in the expression have spaces around them, and lines break

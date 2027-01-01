@@ -189,10 +189,9 @@ body {
 }
 
 .result {
-  /* 0.63em is a little wider than the widest digit, so a long answer shrinks to fit. */
-  font-size: min(var(--answer-size), calc(100cqi / (0.63 * var(--length))));
+  /* 0.65em is a little wider than the widest digit, so a long answer shrinks to fit. */
+  font-size: min(var(--answer-size), calc(100cqi / (0.65 * var(--length))));
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
   line-height: 1.1;
   white-space: nowrap;
   cursor: pointer;
