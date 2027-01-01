@@ -214,4 +214,7 @@ A slice adds the targets it needs. Until then a target may be missing.
 7. Rebase the branch onto `main`. If `main` moved, run `make check` again.
 8. On `main`, run `git merge --ff-only <branch>`. Never make a merge commit.
 
+A slice added later, between the main ones in `docs/plan.md`, gets a subnumber of the main slice before it: the first one
+after slice 4 is 4.1, then 4.2. Never renumber the main slices.
+
 If behavior in this file changes, update this file in the same slice.
