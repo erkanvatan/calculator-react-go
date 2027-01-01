@@ -89,7 +89,8 @@ Blue-grays, and one navy.
 - **Hairline:** between the answer and the keys. **Line:** under the expression, dark enough to see without focus.
 - **Error:** error text only.
 
-**The One Navy Rule.** Only the equals key is filled with navy. Elsewhere navy is for symbols, the cursor and focus.
+**The One Navy Rule.** On the screen, only the equals key is filled with navy. Elsewhere navy is for symbols, the cursor
+and focus.
 
 ## Typography
 
@@ -141,6 +142,15 @@ A 2px line under the expression turns navy while the field has the focus.
 - **Copied note:** a small label in the command key colors, at the bottom left of the answer. It fades out after 1.5
   seconds and moves nothing.
 - **Message:** errors and the loading text sit right under the expression. An error says what to do next.
+
+## Logo
+
+A square root sign that is also a check mark: math, and the right answer. One white line with round ends, on a navy
+square with rounded corners, like the equals key.
+
+- The only file is `frontend/public/favicon.svg`. Use that one everywhere, never a copy.
+- Navy almost disappears on a dark browser tab, so the white line must be clear without the square.
+- It is for the browser tab and the README. It is not on the calculator screen, where it would be decoration.
 
 ## Do's and Don'ts
 

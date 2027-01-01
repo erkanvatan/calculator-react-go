@@ -103,7 +103,7 @@ and it is merged to `main`.
     `ghcr.io`.
   - Done when: a push to `main` puts a new image on `ghcr.io`, and `docker run` with that image gives a working calculator.
 
-- [ ] **8. Logo.** `feat/logo`
+- [x] **8. Logo.** `feat/logo`
   - Run `/logo-design` first. Make one SVG logo that fits the look of the calculator screen.
   - Use it as the favicon, in place of the plain one. Keep it readable at 16px, on light and dark browser tabs.
   - Done when: the browser tab shows the logo, both in `make dev` and in the Docker container.

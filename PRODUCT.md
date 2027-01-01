@@ -39,7 +39,7 @@ One screen. People type on a keyboard or press the keys on screen, often both in
 
 ## Brand Commitments
 
-The name is "Calculator". There is no logo yet. A later slice makes one to fit this screen.
+The name is "Calculator". The logo is a square root sign that is also a check mark. `DESIGN.md` has its rules.
 
 ## Evidence on Hand
 
