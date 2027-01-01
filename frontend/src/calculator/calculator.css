@@ -129,8 +129,8 @@ body {
   color: var(--muted);
   caret-color: var(--navy);
   font: inherit;
-  /* 0.6em is about as wide as a digit, so a long expression shrinks before it needs a second line. */
-  font-size: clamp(20px, 100cqi / (0.6 * var(--length)), var(--expression-size));
+  /* 0.65em is a little wider than the widest digit, so a long expression shrinks before it needs a second line. */
+  font-size: clamp(20px, 100cqi / (0.65 * var(--length)), var(--expression-size));
   line-height: 1.2;
   /* Lines break at the spaces around operators. This is for what has none, like a very long number. */
   overflow-wrap: anywhere;
@@ -172,6 +172,15 @@ body {
   --bottom: var(--faded);
 }
 
+/* Holds the answer, and on top of it the note that it is copied. */
+.outcome-area {
+  display: grid;
+}
+
+.outcome-area > * {
+  grid-area: 1 / 1;
+}
+
 /* As tall as a full-size answer, so nothing moves when one arrives. Only a very long error needs more. */
 .outcome {
   min-height: calc(8px + 1.1 * var(--answer-size));
@@ -186,6 +195,33 @@ body {
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+/* A short answer leaves room on the left, and a long one leaves room below. */
+.copied {
+  place-self: end start;
+  padding: 2px 12px;
+  border-radius: 16px;
+  background: var(--command);
+  color: var(--navy);
+  font-size: var(--message-size);
+  font-weight: 500;
+  line-height: 1.4;
+  pointer-events: none;
+  animation: note 1.5s ease-out both;
+}
+
+@keyframes note {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  10%,
+  80% {
+    opacity: 1;
+  }
 }
 
 /* Margins and not spaces, so a copied answer has none. */

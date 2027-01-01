@@ -137,6 +137,8 @@ A 2px line under the expression turns navy while the field has the focus.
 - **Help:** a 44px `?` key in the number key colors, on the title's line. Where the title is hidden, it sits to the left
   of the expression. It opens a white panel over the dimmed page, with small copies of the keys next to what they do. On a
   wide screen the keys are on the left and the keyboard is on the right. Its text is 16px.
+- **Copied note:** a small label in the command key colors, at the bottom left of the answer. It fades out after 1.5
+  seconds and moves nothing.
 - **Message:** errors and the loading text sit right under the expression. An error says what to do next.
 
 ## Do's and Don'ts

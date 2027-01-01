@@ -3,7 +3,7 @@ import { Icon } from './Icon.tsx'
 import { KEYS } from './keys.tsx'
 
 /** Opens with `showModal`, so the browser keeps the focus inside, closes it on Escape and puts the focus back. */
-export function Help({ ref }: { ref: Ref<HTMLDialogElement> }) {
+export function Help({ ref, onClose }: { ref: Ref<HTMLDialogElement>; onClose: () => void }) {
   const pressedOutside = useRef(false)
 
   /** The content fills the dialog, so what hits the dialog itself is outside. */
@@ -14,6 +14,7 @@ export function Help({ ref }: { ref: Ref<HTMLDialogElement> }) {
       ref={ref}
       className="help"
       aria-labelledby="help-title"
+      onClose={onClose}
       onMouseDown={(event) => {
         pressedOutside.current = isOutside(event)
       }}
@@ -43,6 +44,7 @@ export function Help({ ref }: { ref: Ref<HTMLDialogElement> }) {
             ))}
             <Row term={<Cap name="About">≈</Cap>}>In front of an answer: it is rounded</Row>
           </dl>
+          <p>Tap an answer to copy it.</p>
         </section>
         <section>
           <h3>On a keyboard</h3>
@@ -57,6 +59,7 @@ export function Help({ ref }: { ref: Ref<HTMLDialogElement> }) {
               Get the answer
             </Row>
             <Row term={<kbd>Esc</kbd>}>The same as C</Row>
+            <Row term={<kbd>Ctrl+C</kbd>}>Copy the answer</Row>
             <Row term={<kbd>Ctrl+Z</kbd>}>Undo</Row>
             <Row term={<kbd>Ctrl+Y</kbd>}>Redo</Row>
             <Row
@@ -70,7 +73,7 @@ export function Help({ ref }: { ref: Ref<HTMLDialogElement> }) {
             </Row>
             <Row term={<kbd>sqrt</kbd>}>Types √(</Row>
           </dl>
-          <p>On a Mac, undo is Cmd+Z and redo is Cmd+Shift+Z.</p>
+          <p>On a Mac, copy is Cmd+C, undo is Cmd+Z and redo is Cmd+Shift+Z.</p>
         </section>
       </div>
     </dialog>

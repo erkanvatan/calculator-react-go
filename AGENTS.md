@@ -76,7 +76,13 @@ Success is `200` with `{"result":5}`. Every error under `/api/` is JSON too:
 | 500    | `internal_error`      | a bug in the server                                                      |
 
 - A bad field is missing, null, unknown, not a number, or too big for a float64. Never read a missing field as `0`.
-- Numbers are float64. The API returns the raw value. `0 ^ 0` is `1`.
+- Numbers are float64. The API does not round for display: `2 / 3` is `0.6666666666666666`. `0 ^ 0` is `1`.
+- All operations work on the decimals as people write them, so `0.1 + 0.2` is `0.3` and
+  `0.1 * 3 - 0.3` is `0`. That is only for numbers of up to 12 digits. A longer one, like the answer to `1 / 3`, is
+  not a decimal that someone wrote, and there plain float64 math is closer: `1 / 3 + 2 / 3 - 1` is `0`. `/sqrt`
+  also uses plain float64 math if the root has no end, like `√(2)`. So does `/power` if the exponent is not whole, or
+  is past 1000 or -1000.
+- Zero never has a minus: `-1 * 0` is `0`, not `-0`.
 - `NaN` and infinity never leave `calc` as a result. They become errors.
 
 ## Expressions
@@ -136,11 +142,16 @@ From loosest to tightest:
 - Keep the expression on screen after an error, so the user can fix it. A syntax error selects a wrong character,
   or puts the cursor where something is missing. A math error selects the number after the operator that failed, such
   as the `0` in `1 ÷ 0`. Text past the length limit is selected too.
+- Unknown characters in a row are one error, like `Remove "apples"`. A number with gaps or several commas, like
+  `3 749 526`, is an error about the whole number, with the first gap or comma selected. It is never
+  fixed without asking, because it can also be two numbers.
 - Submitting an empty expression does nothing.
 - Round only the final answer, to 12 significant digits, only for display. Never round away whole digits.
   Past 2^53 a float64 is not exact, so show a power of ten, like `1.21932097668 × 10^16`.
-  A rounded answer gets a `≈` in front, but not for float noise: `0.1 + 0.2` is plain `0.3`. Copied text has no
+  A rounded answer gets a `≈` in front, but not for float noise: `0.1 × 3` is plain `0.3`. Copied text has no
   `≈`, and a plain `-` for a minus, which other programs can read. Copying part of the answer copies all of it.
+- With nothing selected, Ctrl+C copies the answer. So does a click or tap on it. Both show and announce `Copied`. If the
+  browser does not allow a copy on click, the answer gets selected.
 - Buttons and keyboard both work. Enter and `=` submit. Escape clears.
 - The app keeps its own undo, because the browser cannot undo what a script types. The undo key and Ctrl+Z take back
   one change at a time, also a clear. Ctrl+Shift+Z and Ctrl+Y do it again. Undo brings back text, not answers.
@@ -158,7 +169,8 @@ From loosest to tightest:
 - Typed and pasted symbols show like the keys: `*` and `x` as `×`, `/` as `÷`, `-` as `−`, `²` as `^2`,
   `sqrt` as `√`. A pasted `=` at the end is dropped, and pasted lines become one line.
 - The input has a label. Results and errors are announced to screen readers. So is what a key on
-  screen did, like `Deleted: 5`. Typing on a keyboard is not, because the field does that itself.
+  screen did, like `Deleted: 5`, and what Escape, undo and redo did on a keyboard. Typing is not, because the field does
+  that itself.
 - Usable at 320px wide, with touch targets of at least 44px. The input does not open the phone keyboard.
 
 ## Running it

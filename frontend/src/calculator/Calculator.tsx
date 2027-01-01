@@ -18,6 +18,7 @@ import { Answer } from './Answer.tsx'
 import './calculator.css'
 import { continueFrom } from './continueFrom.ts'
 import { evaluate } from './evaluate.ts'
+import { toPlainText } from './formatResult.ts'
 import { Help } from './Help.tsx'
 import { BACKSPACE, EQUALS, KEYS, LOST, type Key } from './keys.tsx'
 import { loadText, saveText } from './savedText.ts'
@@ -27,7 +28,7 @@ import { endOfChange, useUndo } from './useUndo.ts'
 type Outcome =
   | { kind: 'none' }
   | { kind: 'loading'; calls: AbortController; waitingText: string }
-  | { kind: 'result'; value: number }
+  | { kind: 'result'; value: number; copies: number }
   | { kind: 'error'; message: string; inExpression: boolean }
 
 const NO_OUTCOME: Outcome = { kind: 'none' }
@@ -47,6 +48,9 @@ export function Calculator() {
   const input = useRef<HTMLTextAreaElement>(null)
   const mirror = useRef<HTMLDivElement>(null)
   const help = useRef<HTMLDialogElement>(null)
+  /** The selection to put back when the help closes. */
+  const behindHelp = useRef<Range>(cursorAt(0))
+  const answerArea = useRef<HTMLOutputElement>(null)
   const [spoken, setSpoken] = useState({ text: '', count: 0 })
   /** What people press while the calls run. */
   const waiting = useRef<Key[]>([])
@@ -99,7 +103,7 @@ export function Calculator() {
       const expression = parse(closed)
       change(closed)
       const value = await evaluate(expression, calls.signal)
-      flushSync(() => setOutcome({ kind: 'result', value }))
+      flushSync(() => setOutcome({ kind: 'result', value, copies: 0 }))
       // The next key comes after the answer, even if the last edit was in the middle.
       select(cursorAt(closed.length))
     } catch (error) {
@@ -191,15 +195,56 @@ export function Calculator() {
   })
 
   /**
-   * A screen reader says nothing when a button changes a field somewhere else, so this says what happened.
+   * A screen reader says nothing when a script changes the field, so this says what happened.
    * The answer and the errors have their own place for that.
    */
-  function pressOnScreen(key: Key) {
-    const done = press(key)
+  function say(done: string | undefined) {
     if (done !== undefined) {
       setSpoken(({ count }) => ({ text: done, count: count + 1 }))
     }
   }
+
+  function pressOnScreen(key: Key) {
+    say(press(key))
+  }
+
+  function showCopied() {
+    setOutcome((now) => (now.kind === 'result' ? { ...now, copies: now.copies + 1 } : now))
+    say('Copied')
+  }
+
+  async function copyByClick(value: number) {
+    // Someone who selects a part copies it with their own menu or keys.
+    if (!getSelection()?.isCollapsed) {
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(toPlainText(value))
+      showCopied()
+    } catch {
+      // Browsers only allow this on https and localhost. Selected, it is one step away from a copy.
+      // The field has to let go of the focus, or typing afterwards does nothing.
+      input.current!.blur()
+      getSelection()?.selectAllChildren(answerArea.current!)
+    }
+  }
+
+  /**
+   * Copies the answer if nothing is selected, where the browser would copy nothing. If a part of the answer is
+   * selected, it copies all of it, because a double click leaves out the minus.
+   */
+  const onCopy = useEffectEvent((event: ClipboardEvent) => {
+    if (outcome.kind !== 'result' || help.current!.open) {
+      return
+    }
+    const { selectionStart, selectionEnd } = input.current!
+    const isNothingSelected = selectionStart === selectionEnd && getSelection()?.isCollapsed
+    if (isNothingSelected || answerArea.current!.contains(event.target as Node)) {
+      event.preventDefault()
+      event.clipboardData?.setData('text/plain', toPlainText(outcome.value))
+      showCopied()
+    }
+  })
 
   const holdBackspace = useHold(() => pressOnScreen(BACKSPACE))
 
@@ -292,7 +337,21 @@ export function Calculator() {
   function select({ start, end }: Range) {
     const field = input.current!
     field.setSelectionRange(start, end)
+    // An answer can arrive while the help is open.
+    behindHelp.current = { start, end }
     scrollToSelection(field, mirror.current!)
+  }
+
+  function openHelp() {
+    const { selectionStart, selectionEnd } = input.current!
+    behindHelp.current = { start: selectionStart, end: selectionEnd }
+    help.current!.showModal()
+  }
+
+  /** A click in the help takes the cursor out of the field. The browser only brings back the focus, so typing does nothing. */
+  function closeHelp() {
+    focusInput()
+    select(behindHelp.current)
   }
 
   /** Lets people switch between tapping and typing. */
@@ -316,14 +375,14 @@ export function Calculator() {
     if (event.key === 'Escape') {
       // A key held to close the help goes on after it is closed.
       if (!event.repeat) {
-        cancelOrClear()
+        say(cancelOrClear())
       }
     } else if (event.ctrlKey || event.metaKey || event.altKey) {
       const key = event.key.toLowerCase()
       const isRedo = (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey)
       if ((key === 'z' || isRedo) && !event.altKey) {
         event.preventDefault()
-        travel(isRedo ? 1 : -1)
+        say(travel(isRedo ? 1 : -1))
       } else if (loading && key === 'backspace') {
         wait(LOST)
       }
@@ -354,7 +413,7 @@ export function Calculator() {
     // Undo can also come from a menu, or from shaking a phone.
     if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
       event.preventDefault()
-      travel(event.inputType === 'historyUndo' ? -1 : 1)
+      say(travel(event.inputType === 'historyUndo' ? -1 : 1))
       return
     }
     if (loading) {
@@ -382,10 +441,12 @@ export function Calculator() {
     const field = input.current!
     // On the document, so typing works wherever the focus is.
     document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('copy', onCopy)
     // Not the React prop, which is a different event: it does not see every paste.
     field.addEventListener('beforeinput', onBeforeInput)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('copy', onCopy)
       field.removeEventListener('beforeinput', onBeforeInput)
     }
   }, [])
@@ -421,7 +482,7 @@ export function Calculator() {
             aria-haspopup="dialog"
             title="Help"
             onMouseDown={keepFocusInInput}
-            onClick={() => help.current!.showModal()}
+            onClick={openHelp}
           >
             ?
           </button>
@@ -456,10 +517,18 @@ export function Calculator() {
               autoFocus
             />
           </div>
-          <output id="outcome" className="outcome" htmlFor="expression">
-            {/* A new key each time, so the same error twice is shown and announced twice. */}
-            <OutcomeText key={attempt} outcome={outcome} />
-          </output>
+          <div className="outcome-area">
+            <output ref={answerArea} id="outcome" className="outcome" htmlFor="expression">
+              {/* A new key each time, so the same error twice is shown and announced twice. */}
+              <OutcomeText key={attempt} outcome={outcome} onCopy={copyByClick} />
+            </output>
+            {outcome.kind === 'result' && outcome.copies > 0 && (
+              // Announced below. A new key each time shows it again.
+              <span key={outcome.copies} className="copied" aria-hidden="true">
+                Copied
+              </span>
+            )}
+          </div>
         </div>
         <div className="keypad" onMouseDown={keepFocusInInput}>
           {KEYS.map((key) => (
@@ -483,7 +552,7 @@ export function Calculator() {
           <span key={spoken.count}>{spoken.text}</span>
         </div>
       </form>
-      <Help ref={help} />
+      <Help ref={help} onClose={closeHelp} />
     </main>
   )
 }
@@ -532,7 +601,7 @@ function keyStyle({ text, action }: Key): string {
   return '^÷×−+'.includes(text) ? 'key-command key-operator' : 'key-command'
 }
 
-function OutcomeText({ outcome }: { outcome: Outcome }) {
+function OutcomeText({ outcome, onCopy }: { outcome: Outcome; onCopy: (value: number) => void }) {
   switch (outcome.kind) {
     case 'none':
       return null
@@ -541,7 +610,7 @@ function OutcomeText({ outcome }: { outcome: Outcome }) {
     case 'error':
       return <span className="error">{outcome.message}</span>
     case 'result':
-      return <Answer value={outcome.value} />
+      return <Answer value={outcome.value} onClick={() => onCopy(outcome.value)} />
   }
 }
 

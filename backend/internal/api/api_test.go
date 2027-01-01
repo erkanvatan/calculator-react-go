@@ -50,7 +50,10 @@ func TestResults(t *testing.T) {
 		{"percentage", "/api/v1/percentage", `{"a":50}`, `{"result":0.5}`},
 		{"field order does not matter", "/api/v1/divide", `{"b":3,"a":6}`, `{"result":2}`},
 		{"zero is a value", "/api/v1/add", `{"a":0,"b":0}`, `{"result":0}`},
-		{"raw value is not rounded", "/api/v1/add", `{"a":0.1,"b":0.2}`, `{"result":0.30000000000000004}`},
+		{"decimals add up", "/api/v1/add", `{"a":0.1,"b":0.2}`, `{"result":0.3}`},
+		{"decimals multiply", "/api/v1/multiply", `{"a":0.1,"b":3}`, `{"result":0.3}`},
+		{"zero has no minus", "/api/v1/multiply", `{"a":-1,"b":0}`, `{"result":0}`},
+		{"raw value is not rounded", "/api/v1/divide", `{"a":2,"b":3}`, `{"result":0.6666666666666666}`},
 		{"body at the size limit", "/api/v1/add", pad(`{"a":2,"b":3}`, 1024), `{"result":5}`},
 	}
 	for _, tt := range tests {

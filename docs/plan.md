@@ -79,6 +79,12 @@ and it is merged to `main`.
     answer show on screen. Screen readers say what the keys on screen did.
   - Done when: each of these works in a real browser, from 1440px down to 320px, also with a slow server.
 
+- [x] **Fix what the fifth design critique found.** `feat/calculator-critique-fixes-5`
+  - Typing works after a click outside the help. Decimal sums that should be zero are zero. The answer can be copied with
+    Ctrl+C or a tap. Clearer errors for words and for numbers with gaps or commas. Escape, undo and redo are announced.
+    The keys no longer move while typing wide digits on a phone.
+  - Done when: each of these works in a real browser, from 1440px down to 320px.
+
 - [ ] **7. Docker.** `feat/docker`
   - Go serves the built frontend from `STATIC_DIR`. Multi-stage `Dockerfile`, `.dockerignore`, `make docker`.
   - Tests: the page and the API are both served, and an unknown `/api/` path still returns JSON.

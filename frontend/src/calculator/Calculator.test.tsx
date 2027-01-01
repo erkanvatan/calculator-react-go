@@ -789,6 +789,7 @@ describe('help', () => {
     }
     HTMLDialogElement.prototype.close = function () {
       this.open = false
+      fireEvent(this, new Event('close'))
     }
   })
 
@@ -843,6 +844,32 @@ describe('help', () => {
     expect(dialog().open).toBe(true)
   })
 
+  test('typing goes on at the same place after it closes', async () => {
+    await user.keyboard('1234')
+    input().setSelectionRange(2, 2)
+    await press('Help')
+
+    // What a browser does on a click in the help. jsdom does not.
+    input().setSelectionRange(0, 0)
+    input().blur()
+    dialog().close()
+    await user.keyboard('7')
+
+    expect(input().value).toBe('12734')
+  })
+
+  test('typing carries on from an answer that arrived while it was open', async () => {
+    const send = holdNextReply()
+    await user.keyboard('1+2{Enter}')
+    await press('Help')
+    await act(async () => send(result(3)))
+
+    dialog().close()
+    await user.keyboard('+')
+
+    expect(input().value).toBe('3 + ')
+  })
+
   test('closes on a click outside, but not inside', async () => {
     await press('Help')
 
@@ -854,7 +881,7 @@ describe('help', () => {
   })
 })
 
-describe('the keys on screen, for a screen reader', () => {
+describe('what happened, for a screen reader', () => {
   const announcement = () => document.querySelector('[aria-live="polite"]')!.firstChild!
   const spoken = () => announcement().textContent
 
@@ -908,22 +935,89 @@ describe('the keys on screen, for a screen reader', () => {
     expect(spoken()).toBe('Stopped')
   })
 
-  test('leave typing on a keyboard to the field', async () => {
+  test('says what Escape and the undo keys did too', async () => {
+    await user.keyboard('1+2{Escape}')
+    expect(spoken()).toBe('Cleared')
+
+    await user.keyboard('{Control>}z{/Control}')
+    expect(spoken()).toBe('1 + 2')
+
+    await user.keyboard('{Control>}y{/Control}')
+    expect(spoken()).toBe('Empty')
+
+    holdNextReply()
+    await user.keyboard('1+2{Enter}{Escape}')
+    expect(spoken()).toBe('Stopped')
+  })
+
+  test('leaves typing on a keyboard to the field', async () => {
     await user.keyboard('12')
 
     expect(spoken()).toBe('')
   })
 })
 
-test('copies the whole answer, with a minus that other programs read', async () => {
-  await user.keyboard('-3{Enter}')
-  await vi.waitFor(() => expect(outcome()).toBe('−3'))
-  const answer = screen.getByText('−3', { selector: '.group' })
+describe('copying the answer', () => {
+  const answer = () => screen.getByText('−3', { selector: '.group' })
   const clipboardData = { setData: vi.fn() }
 
-  fireEvent.copy(answer, { clipboardData })
+  beforeEach(async () => {
+    clipboardData.setData.mockClear()
+    await user.keyboard('-3{Enter}')
+    await vi.waitFor(() => expect(outcome()).toBe('−3'))
+  })
 
-  expect(clipboardData.setData).toHaveBeenCalledWith('text/plain', '-3')
+  afterEach(() => getSelection()?.removeAllRanges())
+
+  test('takes all of it if a part is selected, with a minus that other programs read', () => {
+    getSelection()!.selectAllChildren(answer())
+
+    fireEvent.copy(answer(), { clipboardData })
+
+    expect(clipboardData.setData).toHaveBeenCalledExactlyOnceWith('text/plain', '-3')
+    expect(screen.getByText('Copied', { selector: '.copied' })).toBeDefined()
+  })
+
+  test('works from the keyboard with nothing selected', () => {
+    fireEvent.copy(input(), { clipboardData })
+
+    expect(clipboardData.setData).toHaveBeenCalledExactlyOnceWith('text/plain', '-3')
+    expect(screen.getAllByText('Copied')).toHaveLength(2)
+    expect(outcome()).toBe('−3')
+  })
+
+  test('leaves a copy of the expression to the browser', () => {
+    input().setSelectionRange(0, 2)
+
+    expect(fireEvent.copy(input(), { clipboardData })).toBe(true)
+
+    expect(clipboardData.setData).not.toHaveBeenCalled()
+  })
+
+  test('does nothing without an answer', async () => {
+    await user.keyboard('+1')
+
+    expect(fireEvent.copy(input(), { clipboardData })).toBe(true)
+  })
+
+  test('works with a click, and says so until the expression changes', async () => {
+    await user.click(answer())
+
+    expect(await navigator.clipboard.readText()).toBe('-3')
+    expect(screen.getByText('Copied', { selector: '.copied' })).toBeDefined()
+
+    await user.keyboard('+')
+    expect(screen.queryByText('Copied', { selector: '.copied' })).toBeNull()
+  })
+
+  test('selects the answer if the browser does not allow the copy', async () => {
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('not allowed'))
+
+    await user.click(answer())
+
+    expect(getSelection()!.toString()).toBe('−3')
+    expect(screen.queryByText('Copied')).toBeNull()
+  })
 })
 
 test('marks a rounded answer without changing its text', async () => {
@@ -1103,6 +1197,17 @@ describe('errors', () => {
     await press('6')
 
     expect(input().value).toBe('2 + 6 ÷ 3')
+  })
+
+  test('a gap in a number is selected, so an operator goes there and Backspace removes it', async () => {
+    await user.click(input())
+    await user.paste('12 345')
+
+    await user.keyboard('{Enter}+')
+    expect(input().value).toBe('12 + 345')
+
+    await user.keyboard('{Control>}z{/Control}{Enter}{Backspace}')
+    expect(input().value).toBe('12345')
   })
 
   test('a wrong character is selected, so typing replaces it', async () => {

@@ -11,7 +11,7 @@ const ABOUT = 0.9
  * Shows gaps between thousands, a raised exponent, and a sign in front of a rounded answer.
  * All of it is only a style, so copied text is plain.
  */
-export function Answer({ value }: { value: number }) {
+export function Answer({ value, onClick }: { value: number; onClick: () => void }) {
   const { text, isRounded } = formatResult(value)
   const [number, exponent] = text.split('^')
   const [whole, fraction] = number.split('.')
@@ -27,11 +27,8 @@ export function Answer({ value }: { value: number }) {
     <span
       className="result"
       style={{ '--length': length } as CSSProperties}
-      onCopy={(event) => {
-        event.preventDefault()
-        // All of it, because a double click leaves out the minus. And other programs do not read a − in a number.
-        event.clipboardData.setData('text/plain', text.replaceAll('−', '-'))
-      }}
+      title="Click to copy"
+      onClick={onClick}
     >
       {isRounded && <span className="about" role="img" aria-label="about" />}
       {groups.map((group, index) => (
