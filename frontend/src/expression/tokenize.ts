@@ -6,7 +6,7 @@ export type Token = { text: string; start: number } & (
 )
 
 // A number, a symbol, or any other character, which is an error.
-const TOKEN = /([\d.]+)|([−+×÷()])|\S/gu
+const TOKEN = /([\d.]+)|([−+×÷^%()]|sqrt)|\S/gu
 
 /** Splits the text into numbers and the symbols on the keys. Throws an ExpressionError on anything else. */
 export function tokenize(text: string): Token[] {

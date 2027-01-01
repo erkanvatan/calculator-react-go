@@ -243,6 +243,11 @@ body {
   color: var(--panel);
 }
 
+/* Fills the row: there is one key less than the grid has room for. */
+.key-wide {
+  grid-column: span 2;
+}
+
 /* Symbols are drawn smaller than digits. */
 .key-operator,
 .key-equals {
@@ -285,7 +290,7 @@ body {
 
 /* Phones, either way up, or a small window, or a page zoomed far in. */
 @media (max-width: 480px),
-  (orientation: portrait) and (max-height: 620px),
+  (orientation: portrait) and (max-height: 676px),
   (orientation: landscape) and (max-height: 520px) {
   :root {
     --inset: 16px;
@@ -295,7 +300,7 @@ body {
 }
 
 /* The same, but only upright: the panel is the whole screen, with the keys at the bottom, near the thumb. */
-@media (max-width: 480px), (orientation: portrait) and (max-height: 620px) {
+@media (max-width: 480px), (orientation: portrait) and (max-height: 676px) {
   body {
     background: var(--panel);
   }
@@ -317,7 +322,7 @@ body {
 }
 
 /* A small phone with the browser bars showing. */
-@media (max-width: 480px) and (max-height: 500px) {
+@media (max-width: 480px) and (max-height: 543px) {
   .title {
     margin-bottom: 0;
   }
@@ -350,6 +355,21 @@ body {
     min-height: auto;
     padding: var(--inset);
     border-left: 1px solid var(--command);
+  }
+}
+
+/* The smallest phones on their side. All six rows of keys just fit in 320px. */
+@media (min-width: 481px) and (orientation: landscape) and (max-height: 351px) {
+  .page {
+    padding: 0;
+  }
+
+  .calculator {
+    min-height: 100dvh;
+  }
+
+  .keypad {
+    padding-block: 8px;
   }
 }
 

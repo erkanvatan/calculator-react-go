@@ -1,4 +1,4 @@
-import type { Operation } from '../expression/parse.ts'
+import type { BinaryOperation, UnaryOperation } from '../expression/parse.ts'
 
 const TIMEOUT_MS = 5000
 
@@ -12,9 +12,8 @@ type Reply = { result?: unknown; error?: { message?: unknown } | null } | null
 
 /** Asks the backend for one operation. Throws an ApiError if it gives no result. */
 export async function callOperation(
-  operation: Operation,
-  a: number,
-  b: number,
+  operation: BinaryOperation | UnaryOperation,
+  operands: { a: number; b?: number },
   cancel: AbortSignal,
 ): Promise<number> {
   const timeout = AbortSignal.timeout(TIMEOUT_MS)
@@ -24,7 +23,7 @@ export async function callOperation(
     const response = await fetch(`/api/v1/${operation}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ a, b }),
+      body: JSON.stringify(operands),
       signal: AbortSignal.any([cancel, timeout]),
     })
     ok = response.ok

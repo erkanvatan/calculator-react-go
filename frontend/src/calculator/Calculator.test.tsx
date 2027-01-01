@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { Calculator } from './Calculator.tsx'
@@ -59,9 +59,10 @@ describe('buttons', () => {
     fetchMock.mockImplementation(async () => result(1))
 
     await press('Open bracket', '7', 'Subtract', '8', 'Close bracket', 'Divide', '9')
-    await press('Multiply', 'Decimal point', '5', 'Add', '1', '6', '0', 'Equals')
+    await press('Multiply', 'Decimal point', '5', 'Add', '1', '6', '0')
+    await press('Subtract', 'Square root', '4', 'Close bracket', 'Power', '2', 'Percent', 'Equals')
 
-    expect(input().value).toBe('(7−8)÷9×.5+160')
+    expect(input().value).toBe('(7−8)÷9×.5+160−sqrt(4)^2%')
     await vi.waitFor(() => expect(outcome()).toBe('1'))
   })
 
@@ -93,6 +94,16 @@ describe('buttons', () => {
 
     await press('Backspace', 'Backspace')
     expect(input().value).toBe('3')
+  })
+
+  test('backspace deletes a whole root, because one key added it', async () => {
+    await press('2', 'Add', 'Square root', '9')
+
+    await press('Backspace')
+    expect(input().value).toBe('2+sqrt(')
+
+    await press('Backspace')
+    expect(input().value).toBe('2+')
   })
 
   test('backspace deletes selected text', async () => {
@@ -189,6 +200,33 @@ describe('keyboard', () => {
     expect(input().value).toBe('2×3÷4−1')
   })
 
+  test.each([
+    ['5²', '5^2'],
+    ['10⁻¹²', '10^−12'],
+  ])('shows %s as %s', async (typed, want) => {
+    await user.paste(typed)
+
+    expect(input().value).toBe(want)
+  })
+
+  test('leaves the cursor after a raised number typed in the middle', async () => {
+    await user.keyboard('5+1')
+    input().setSelectionRange(1, 1)
+
+    await user.keyboard('²')
+
+    expect(input().value).toBe('5^2+1')
+    expect(input().selectionStart).toBe(3)
+  })
+
+  test('a key that waits for the next letter brings the focus back too', () => {
+    input().blur()
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Dead', bubbles: true }))
+
+    expect(document.activeElement).toBe(input())
+  })
+
   test('= submits, like the key on screen', async () => {
     fetchMock.mockResolvedValueOnce(result(4))
 
@@ -278,6 +316,14 @@ describe('typing after an answer', () => {
     ['a number starts again', '2+3', 5, '7+1', '7+1'],
     ['so does a number after a space', '2+3', 5, ' 7', '7'],
     ['a bracket starts again', '2+3', 5, '(1', '(1'],
+    ['a root starts again', '2+3', 5, 'sqrt(9', 'sqrt(9'],
+    ['a wrong key does not lose the answer', '2+3', 5, ')', '5)'],
+    ['a raised number carries on from it', '2-5', -3, '²', '(−3)^2'],
+    ['a power carries on from it', '2+3', 5, '^2', '5^2'],
+    ['so does a percent', '2+3', 5, '%', '5%'],
+    ['a negative answer gets brackets before a power', '2-5', -3, '^2', '(−3)^2'],
+    ['and before a percent, which a power may follow', '2-5', -3, '%^2', '(−3)%^2'],
+    ['a rounded answer below zero gets only one pair', '-1/3', -1 / 3, '^2', '(−1÷3)^2'],
     ['a rounded answer keeps its digits', '1/3', 1 / 3, '*3', '(1÷3)×3'],
     ['so does one that is too big to type', '9*9', 1e21, '/2', '(9×9)÷2'],
     ['Backspace edits the old expression', '2+3', 5, '{Backspace}4', '2+4'],
@@ -297,6 +343,23 @@ describe('typing after an answer', () => {
     await press('Multiply', '4')
 
     expect(input().value).toBe('5×4')
+  })
+
+  // jsdom has no keys like that, so this only sends the event that comes before the browser types.
+  test('leaves a ^ that the browser insists on typing to the browser', async () => {
+    await solve('2-5', -3)
+
+    input().dispatchEvent(
+      new InputEvent('beforeinput', { data: '^', inputType: 'insertCompositionText' }),
+    )
+
+    expect(input().value).toBe('(−3)')
+
+    // Chromium puts the cursor where it belongs in the old text.
+    fireEvent.input(input(), { target: { value: '(−3)^', selectionStart: 4, selectionEnd: 4 } })
+
+    expect(input().value).toBe('(−3)^')
+    expect(input().selectionStart).toBe(5)
   })
 
   test('pasted text at the end carries on from it too', async () => {

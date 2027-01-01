@@ -1,12 +1,18 @@
 import { formatResult } from './formatResult.ts'
 
 /**
- * Gives the next expression when someone types right after an answer, as calculators do:
- * an operator carries on from the answer, and a number starts again.
+ * Gives the text to put in front of what someone types right after an answer, as calculators do:
+ * an operator carries on from the answer, and a number or a root starts again.
  */
 export function continueFrom(text: string, answer: number, added: string): string {
-  const startsAgain = /^\s*[\d.(]/.test(added)
-  return startsAgain ? added : asOperand(text, answer) + added
+  // Only the "s" of "sqrt", because a keyboard sends one letter at a time.
+  if (/^\s*[\d.(s]/.test(added)) {
+    return ''
+  }
+  const operand = asOperand(text, answer)
+  // These bind tighter than a minus: without the brackets, −3 and then ^2 gives −9.
+  const needsBrackets = operand.startsWith('−') && /^\s*[\^%]/.test(added)
+  return needsBrackets ? `(${operand})` : operand
 }
 
 /**

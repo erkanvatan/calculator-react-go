@@ -40,6 +40,11 @@ const KEYS: Key[] = [
   { text: 'C', name: 'Clear', action: 'clear' },
   { text: '(', name: 'Open bracket' },
   { text: ')', name: 'Close bracket' },
+  { text: '⌫', name: 'Backspace', action: 'backspace', face: <Icon path="M9 5h12v14H9l-6-7zM12 9l6 6M18 9l-6 6" /> },
+  // The font has no root sign.
+  { text: 'sqrt(', name: 'Square root', face: <Icon path="M4 13l3-2 4 8 4-14h6" /> },
+  { text: '^', name: 'Power' },
+  { text: '%', name: 'Percent' },
   { text: '÷', name: 'Divide' },
   { text: '7' },
   { text: '8' },
@@ -55,7 +60,6 @@ const KEYS: Key[] = [
   { text: '+', name: 'Add' },
   { text: '0' },
   { text: '.', name: 'Decimal point' },
-  { text: '⌫', name: 'Backspace', action: 'backspace', face: <BackspaceIcon /> },
   { text: '=', name: 'Equals', action: 'submit' },
 ]
 
@@ -144,7 +148,9 @@ export function Calculator() {
     const field = input.current!
     const start = field.selectionStart!
     if (start === field.selectionEnd) {
-      field.setSelectionRange(Math.max(0, start - 1), start)
+      // The root key adds all of this at once, and a phone has no letters to fix half of it.
+      const length = text.endsWith('sqrt(', start) ? 'sqrt('.length : 1
+      field.setSelectionRange(Math.max(0, start - length), start)
     }
     replaceSelection('')
   }
@@ -168,20 +174,31 @@ export function Calculator() {
     if (newText === target.value) {
       edit(newText)
     } else {
-      editAtCursor(newText, Math.min(target.selectionStart!, newText.length))
+      const beforeCursor = target.value.slice(0, target.selectionStart!)
+      editAtCursor(newText, Math.min(typedSymbols(beforeCursor).length, newText.length))
     }
   }
 
-  /** Returns false if this is not typing right after an answer, and leaves it to the caller. */
-  function typeAfterAnswer(added: string): boolean {
+  /**
+   * Returns false if this is not typing right after an answer, and leaves it to the caller.
+   * If the browser adds the text itself, this only puts the right text in front of it.
+   */
+  function typeAfterAnswer(added: string, browserAddsIt = false): boolean {
     // With a selection, the start is before the end of the text.
     if (outcome.kind !== 'result' || input.current!.selectionStart !== text.length) {
       return false
     }
     // A space alone does not say yet whether to carry on or to start again.
     if (added.trim() !== '') {
-      const newText = continueFrom(text, outcome.value, added)
+      const before = continueFrom(text, outcome.value, added)
+      const newText = browserAddsIt ? before : before + added
       editAtCursor(newText, newText.length)
+      if (browserAddsIt) {
+        // The browser works out the cursor from the old text, so put it right once the new text is in.
+        const field = input.current!
+        const moveToEnd = () => select({ start: field.value.length, end: field.value.length })
+        field.addEventListener('input', moveToEnd, { once: true })
+      }
     }
     return true
   }
@@ -224,14 +241,16 @@ export function Calculator() {
     } else if (event.key === '=' || (event.key === 'Enter' && focused === document.body)) {
       event.preventDefault()
       void submit()
-    } else if (/^([^ ]|Backspace)$/.test(event.key) && focused !== input.current) {
-      // The browser types into whatever has the focus once this returns.
+    } else if (/^([^ ]|Backspace|Dead)$/.test(event.key) && focused !== input.current) {
+      // The browser types into whatever has the focus once this returns. "Dead" is a key that waits
+      // for the next letter, as ^ does on many keyboards.
       focusInput()
     }
   })
 
   const onBeforeInput = useEffectEvent((event: InputEvent) => {
-    if (event.data && typeAfterAnswer(clean(event.data))) {
+    // On many keyboards ^ waits for the next letter, and then the browser does not let anyone stop it.
+    if (event.data && typeAfterAnswer(clean(event.data), !event.cancelable)) {
       event.preventDefault()
     }
   })
@@ -305,7 +324,13 @@ export function Calculator() {
 
 /** Pasted sums often end in "=", which is what submitting is for. */
 function clean(typed: string): string {
-  return toKeySymbols(typed).replace(/=\s*$/, '')
+  return typedSymbols(typed).replace(/=\s*$/, '')
+}
+
+/** Also reads 5² as 5^2, because on Linux a ^ that waits for the next letter turns a 2 into ². */
+function typedSymbols(typed: string): string {
+  const plain = typed.replace(/[⁰¹²³⁴-⁾]+/g, (raised) => `^${raised.normalize('NFKC')}`)
+  return toKeySymbols(plain)
 }
 
 /** Chrome does this for real typing, but not for text or a selection that a script puts in. */
@@ -333,9 +358,9 @@ function keyStyle({ text, action }: Key): string {
     return 'key-equals'
   }
   if (/[\d.]/.test(text)) {
-    return ''
+    return text === '0' ? 'key-wide' : ''
   }
-  return '÷×−+'.includes(text) ? 'key-command key-operator' : 'key-command'
+  return '^÷×−+'.includes(text) ? 'key-command key-operator' : 'key-command'
 }
 
 function OutcomeText({ outcome }: { outcome: Outcome }) {
@@ -351,10 +376,10 @@ function OutcomeText({ outcome }: { outcome: Outcome }) {
   }
 }
 
-function BackspaceIcon() {
+function Icon({ path }: { path: string }) {
   return (
     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M9 5h12v14H9l-6-7zM12 9l6 6M18 9l-6 6" />
+      <path d={path} />
     </svg>
   )
 }

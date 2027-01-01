@@ -24,7 +24,7 @@ describe('callOperation', () => {
   test('posts the operands as JSON and returns the result', async () => {
     fetchMock.mockResolvedValue(Response.json({ result: 5 }))
 
-    await expect(callOperation('add', 2, 3, neverCancel)).resolves.toBe(5)
+    await expect(callOperation('add', { a: 2, b: 3 }, neverCancel)).resolves.toBe(5)
 
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
       '/api/v1/add',
@@ -36,10 +36,22 @@ describe('callOperation', () => {
     )
   })
 
+  // The API rejects a request with a field it does not expect.
+  test('sends no "b" for an operation on one number', async () => {
+    fetchMock.mockResolvedValue(Response.json({ result: 3 }))
+
+    await expect(callOperation('sqrt', { a: 9 }, neverCancel)).resolves.toBe(3)
+
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      '/api/v1/sqrt',
+      expect.objectContaining({ body: '{"a":9}' }),
+    )
+  })
+
   test('returns a result of 0', async () => {
     fetchMock.mockResolvedValue(Response.json({ result: 0 }))
 
-    await expect(callOperation('subtract', 2, 2, neverCancel)).resolves.toBe(0)
+    await expect(callOperation('subtract', { a: 2, b: 2 }, neverCancel)).resolves.toBe(0)
   })
 
   test("reports the backend's message", async () => {
@@ -50,7 +62,7 @@ describe('callOperation', () => {
       ),
     )
 
-    await expect(callOperation('divide', 1, 0, neverCancel)).rejects.toThrow(
+    await expect(callOperation('divide', { a: 1, b: 0 }, neverCancel)).rejects.toThrow(
       new ApiError('Cannot divide by zero'),
     )
   })
@@ -58,7 +70,7 @@ describe('callOperation', () => {
   test('reports a server that is down', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
 
-    await expect(callOperation('add', 2, 3, neverCancel)).rejects.toThrow(
+    await expect(callOperation('add', { a: 2, b: 3 }, neverCancel)).rejects.toThrow(
       new ApiError('Cannot reach the server. Check your connection and try again.'),
     )
   })
@@ -75,7 +87,7 @@ describe('callOperation', () => {
   ])('rejects %s', async (_, response) => {
     fetchMock.mockResolvedValue(response)
 
-    await expect(callOperation('add', 2, 3, neverCancel)).rejects.toThrow(
+    await expect(callOperation('add', { a: 2, b: 3 }, neverCancel)).rejects.toThrow(
       new ApiError('The server sent an unexpected reply. Try again.'),
     )
   })
@@ -84,7 +96,7 @@ describe('callOperation', () => {
     const controller = new AbortController()
     fetchMock.mockImplementation((_, init) => failOnAbort(init!.signal!))
 
-    const answer = callOperation('add', 2, 3, controller.signal)
+    const answer = callOperation('add', { a: 2, b: 3 }, controller.signal)
     controller.abort()
 
     await expect(answer).rejects.toHaveProperty('name', 'AbortError')
@@ -97,7 +109,7 @@ describe('callOperation', () => {
       const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
       fetchMock.mockImplementation((_, init) => reply(init!.signal!))
 
-      const answer = callOperation('add', 2, 3, neverCancel)
+      const answer = callOperation('add', { a: 2, b: 3 }, neverCancel)
       controller.abort(new DOMException('Timed out', 'TimeoutError'))
 
       await expect(answer).rejects.toThrow(

@@ -2,21 +2,23 @@ import { ExpressionError, type Range } from './errors.ts'
 import { toKeySymbols } from './symbols.ts'
 import { tokenize, type Token } from './tokenize.ts'
 
-/** Named after the API endpoints. */
-export type Operation = 'add' | 'subtract' | 'multiply' | 'divide'
+// Both are named after the API endpoints.
+export type BinaryOperation = 'add' | 'subtract' | 'multiply' | 'divide' | 'power'
+export type UnaryOperation = 'sqrt' | 'percentage'
 
 export type Expression =
   | { kind: 'number'; value: number }
-  | { kind: 'binary'; operation: Operation; left: Expression; right: Expression }
+  | { kind: 'unary'; operation: UnaryOperation; operand: Expression }
+  | { kind: 'binary'; operation: BinaryOperation; left: Expression; right: Expression }
 
 const MAX_LENGTH = 100
 
-const SUM_OPERATIONS = new Map<string, Operation>([
+const SUM_OPERATIONS = new Map<string, BinaryOperation>([
   ['+', 'add'],
   ['−', 'subtract'],
 ])
 
-const PRODUCT_OPERATIONS = new Map<string, Operation>([
+const PRODUCT_OPERATIONS = new Map<string, BinaryOperation>([
   ['×', 'multiply'],
   ['÷', 'divide'],
 ])
@@ -46,7 +48,7 @@ export function parse(text: string): Expression {
   }
 
   function parseLeftToRight(
-    operations: Map<string, Operation>,
+    operations: Map<string, BinaryOperation>,
     parseOperand: () => Expression,
   ): Expression {
     let left = parseOperand()
@@ -62,7 +64,7 @@ export function parse(text: string): Expression {
 
   function parseUnary(): Expression {
     if (tokens[position]?.text !== '−') {
-      return parsePrimary()
+      return parsePower()
     }
     position++
     const startsWithNumber = tokens[position]?.kind === 'number'
@@ -80,6 +82,25 @@ export function parse(text: string): Expression {
     }
   }
 
+  function parsePower(): Expression {
+    const left = parsePercentage()
+    if (tokens[position]?.text !== '^') {
+      return left
+    }
+    position++
+    // Not parsePower: an exponent may be negative. It gets back here, which makes ^ go right to left.
+    return { kind: 'binary', operation: 'power', left, right: parseUnary() }
+  }
+
+  function parsePercentage(): Expression {
+    let operand = parsePrimary()
+    while (tokens[position]?.text === '%') {
+      position++
+      operand = { kind: 'unary', operation: 'percentage', operand }
+    }
+    return operand
+  }
+
   function parsePrimary(): Expression {
     const token = tokens[position]
     if (token === undefined) {
@@ -90,17 +111,29 @@ export function parse(text: string): Expression {
       return { kind: 'number', value: token.value }
     }
     if (token.text === '(') {
-      const inner = parseSum()
-      if (tokens[position] === undefined) {
-        throw new ExpressionError('Missing closing bracket', atEnd)
-      }
-      if (tokens[position].text !== ')') {
-        throw missingOperator()
+      return parseRestOfBrackets()
+    }
+    if (token.text === 'sqrt') {
+      if (tokens[position]?.text !== '(') {
+        throw missingOpeningBracket(token.start + token.text.length)
       }
       position++
-      return inner
+      return { kind: 'unary', operation: 'sqrt', operand: parseRestOfBrackets() }
     }
     throw missingNumber(tokens[position - 2], token)
+  }
+
+  /** Reads what comes after an opening bracket, up to and including the closing one. */
+  function parseRestOfBrackets(): Expression {
+    const inner = parseSum()
+    if (tokens[position] === undefined) {
+      throw new ExpressionError('Missing closing bracket', atEnd)
+    }
+    if (tokens[position].text !== ')') {
+      throw missingOperator()
+    }
+    position++
+    return inner
   }
 
   function missingOperator(): ExpressionError {
@@ -110,7 +143,7 @@ export function parse(text: string): Expression {
 
   const expression = parseSum()
   if (tokens[position]?.text === ')') {
-    throw missingOpeningBracket(tokens[position])
+    throw missingOpeningBracket(tokens[position].start)
   }
   if (position < tokens.length) {
     throw missingOperator()
@@ -121,7 +154,7 @@ export function parse(text: string): Expression {
 function missingNumber(before: Token | undefined, token: Token): ExpressionError {
   if (before === undefined) {
     return token.text === ')'
-      ? missingOpeningBracket(token)
+      ? missingOpeningBracket(token.start)
       : new ExpressionError(`Add a number before "${token.text}"`, cursorAt(token.start))
   }
   if (before.text === '(' && token.text === ')') {
@@ -133,8 +166,8 @@ function missingNumber(before: Token | undefined, token: Token): ExpressionError
   )
 }
 
-function missingOpeningBracket(token: Token): ExpressionError {
-  return new ExpressionError('Missing opening bracket', cursorAt(token.start))
+function missingOpeningBracket(position: number): ExpressionError {
+  return new ExpressionError('Missing opening bracket', cursorAt(position))
 }
 
 /** Selects nothing, because what is missing must not replace what is there. */

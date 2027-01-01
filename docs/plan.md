@@ -50,7 +50,7 @@ and it is merged to `main`.
   - Tests: normal values, `0 ^ 0`, zero to a negative power, no real answer, overflow, root of a negative.
   - Done when: all three endpoints match the API table in `AGENTS.md`.
 
-- [ ] **6. Frontend: power, square root, percentage.** `feat/frontend-advanced-operations`
+- [x] **6. Frontend: power, square root, percentage.** `feat/frontend-advanced-operations`
   - Add `^`, `%` and `sqrt( )` to the parser, the API calls and the keypad.
   - An answer below zero needs brackets before `^`: after `−3`, typing `^2` must give `9`, not `−9`. `sqrt(` must start
     again after an answer. Both belong in `continueFrom.ts`.

@@ -94,16 +94,20 @@ Figtree for everything, served from the app. The answer uses digits of equal wid
 
 The answer shrinks to fit its box and never wraps. Small gaps split its thousands, and an exponent is raised. A long
 expression shrinks too, down to 20px, and then its cut-off edge fades. Where space is short, sizes step
-down: answer 88px or 72px, expression 28px, message 18px. Operators and equals are 38px, because symbols are
-drawn smaller than digits.
+down: answer 88px or 72px, expression 28px, message 18px. Operators, `^` and equals are 38px, because symbols are
+drawn smaller than digits. The root sign is a drawn icon like backspace, because the font does not have it.
 
 ## Layout
+
+Six rows of four keys. Clear, the brackets and backspace are on top, then root, power, percent and divide. The digits
+follow, with the other operators on the right. Zero is two keys wide, and equals is in the bottom corner.
 
 - **Wide** (over 480px, landscape): a panel up to 1040 by 600px. The keypad takes up to 440px.
 - **Tall:** a 440px panel, with the answer above the keys. Key rows share the height that is left, from
   84px down to 44px, so equals stays on screen.
-- **Phone** (up to 480px, or upright and up to 620px high): the panel fills the screen and the keys sit at the bottom.
-- Phones, either way up, use a gap of 8px and an inset of 16px.
+- **Phone** (up to 480px, or upright and up to 676px high): the panel fills the screen and the keys sit at the bottom.
+- Phones, either way up, use a gap of 8px and an inset of 16px. On its side and up to 351px high, the panel fills the
+  screen and the keys get 8px above and below.
 - The answer area keeps its height when empty, so nothing moves when an answer arrives.
 
 ## Elevation & Depth

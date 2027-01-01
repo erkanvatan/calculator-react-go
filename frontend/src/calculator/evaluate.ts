@@ -6,8 +6,12 @@ export async function evaluate(expression: Expression, cancel: AbortSignal): Pro
   if (expression.kind === 'number') {
     return expression.value
   }
+  if (expression.kind === 'unary') {
+    const a = await evaluate(expression.operand, cancel)
+    return callOperation(expression.operation, { a }, cancel)
+  }
   // Not Promise.all: the left side must finish first, and an error there must stop the right.
-  const left = await evaluate(expression.left, cancel)
-  const right = await evaluate(expression.right, cancel)
-  return callOperation(expression.operation, left, right, cancel)
+  const a = await evaluate(expression.left, cancel)
+  const b = await evaluate(expression.right, cancel)
+  return callOperation(expression.operation, { a, b }, cancel)
 }

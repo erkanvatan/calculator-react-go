@@ -16,7 +16,7 @@ describe('tokenize', () => {
     expect(tokenize('  ')).toEqual([])
   })
 
-  test.each(['+', '−', '×', '÷', '(', ')'])('accepts %s', (text) => {
+  test.each(['+', '−', '×', '÷', '^', '%', '(', ')', 'sqrt'])('accepts %s', (text) => {
     expect(tokenize(text)).toEqual([{ kind: 'symbol', text, start: 0 }])
   })
 
@@ -33,6 +33,7 @@ describe('tokenize', () => {
   test.each([
     ['2 $ 3', 'Unexpected character "$"'],
     ['1e5', 'Unexpected character "e"'],
+    ['sqr(4)', 'Unexpected character "s"'],
     ['1,000', 'Leave out the commas'],
     ['2 + 😀', 'Unexpected character "😀"'],
     ['1.2.3', '"1.2.3" is not a valid number'],

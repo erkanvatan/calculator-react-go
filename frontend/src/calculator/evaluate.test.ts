@@ -44,6 +44,21 @@ describe('evaluate', () => {
     ])
   })
 
+  test.each<[string, number, [string, unknown, number][]]>([
+    ['-2 ^ 2', -4, [['power', { a: 2, b: 2 }, 4], ['subtract', { a: 0, b: 4 }, -4]]],
+    ['2 ^ 3 ^ 2', 512, [['power', { a: 3, b: 2 }, 9], ['power', { a: 2, b: 9 }, 512]]],
+    ['2 ^ -1', 0.5, [['power', { a: 2, b: -1 }, 0.5]]],
+    ['200 + 10%', 200.1, [['percentage', { a: 10 }, 0.1], ['add', { a: 200, b: 0.1 }, 200.1]]],
+    ['-50%', -0.5, [['percentage', { a: 50 }, 0.5], ['subtract', { a: 0, b: 0.5 }, -0.5]]],
+    ['sqrt(sqrt(16))', 2, [['sqrt', { a: 16 }, 4], ['sqrt', { a: 4 }, 2]]],
+  ])('solves %s', async (text, want, steps) => {
+    const calls = fakeBackend(...steps.map(([, , reply]) => result(reply)))
+
+    await expect(evaluate(parse(text), neverCancel)).resolves.toBe(want)
+
+    expect(calls).toEqual(steps.map(([name, body]) => [`/api/v1/${name}`, body]))
+  })
+
   test('calls the left side before the right', async () => {
     const calls = fakeBackend(result(3), result(7), result(21))
 
