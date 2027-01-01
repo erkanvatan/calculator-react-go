@@ -1,0 +1,50 @@
+name: Docker image
+
+on:
+  push:
+    branches: [main]
+
+# One run at a time, so a slow older run cannot overwrite a newer `latest`.
+# If several pushes wait, GitHub only builds the newest one.
+concurrency: docker-image
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          # The backend has no dependencies to cache.
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: make test
+
+  publish:
+    needs: test
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:latest
+            ghcr.io/${{ github.repository }}:${{ github.sha }}

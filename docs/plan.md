@@ -98,6 +98,11 @@ and it is merged to `main`.
   - Tests: the page and the API are both served, and an unknown `/api/` path still returns JSON.
   - Done when: one `docker run` gives a working calculator on `:8080`, as a non-root user.
 
+- [x] **7.1. Publish the image.** `ci/docker-image`
+  - A GitHub Actions workflow runs the tests on a push to `main`. Only if they pass, it builds the image and pushes it to
+    `ghcr.io`.
+  - Done when: a push to `main` puts a new image on `ghcr.io`, and `docker run` with that image gives a working calculator.
+
 - [ ] **8. Logo.** `feat/logo`
   - Run `/logo-design` first. Make one SVG logo that fits the look of the calculator screen.
   - Use it as the favicon, in place of the plain one. Keep it readable at 16px, on light and dark browser tabs.
