@@ -46,7 +46,7 @@ and it is merged to `main`.
   - A plain favicon in the calculator's colors, until slice 8 makes the logo.
   - Done when: every finding is fixed in a real browser, from 1440px down to 320px.
 
-- [ ] **5. Backend: power, square root, percentage.** `feat/backend-advanced-operations`
+- [x] **5. Backend: power, square root, percentage.** `feat/backend-advanced-operations`
   - Tests: normal values, `0 ^ 0`, zero to a negative power, no real answer, overflow, root of a negative.
   - Done when: all three endpoints match the API table in `AGENTS.md`.
 

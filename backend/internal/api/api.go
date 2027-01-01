@@ -37,6 +37,9 @@ func NewHandler() http.Handler {
 	mux.HandleFunc("/api/v1/subtract", binary(calc.Subtract))
 	mux.HandleFunc("/api/v1/multiply", binary(calc.Multiply))
 	mux.HandleFunc("/api/v1/divide", binary(calc.Divide))
+	mux.HandleFunc("/api/v1/power", binary(calc.Power))
+	mux.HandleFunc("/api/v1/sqrt", unary(calc.Sqrt))
+	mux.HandleFunc("/api/v1/percentage", unary(calc.Percentage))
 	return mux
 }
 
@@ -56,6 +59,25 @@ func binary(op func(a, b float64) (float64, error)) http.HandlerFunc {
 			return
 		}
 		result, err := op(*operands.A, *operands.B)
+		writeResult(w, result, err)
+	}
+}
+
+// unary turns a one-operand operation into an endpoint.
+func unary(op func(a float64) (float64, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// A pointer tells a missing or null field apart from a real 0.
+		var operand struct {
+			A *float64 `json:"a"`
+		}
+		if !readRequest(w, r, &operand) {
+			return
+		}
+		if operand.A == nil {
+			writeInvalidRequest(w, `Field "a" is required and must be a number`)
+			return
+		}
+		result, err := op(*operand.A)
 		writeResult(w, result, err)
 	}
 }
@@ -96,6 +118,11 @@ func writeResult(w http.ResponseWriter, result float64, err error) {
 		writeJSON(w, http.StatusOK, resultResponse{Result: result})
 	case errors.Is(err, calc.ErrDivisionByZero):
 		writeError(w, http.StatusUnprocessableEntity, "division_by_zero", "Cannot divide by zero")
+	case errors.Is(err, calc.ErrNegativeSquareRoot):
+		writeError(w, http.StatusUnprocessableEntity, "negative_square_root",
+			"Cannot take the square root of a negative number")
+	case errors.Is(err, calc.ErrUndefinedResult):
+		writeError(w, http.StatusUnprocessableEntity, "undefined_result", "This has no real answer")
 	case errors.Is(err, calc.ErrResultOutOfRange):
 		writeError(w, http.StatusUnprocessableEntity, "result_out_of_range", "The result is too large")
 	default:

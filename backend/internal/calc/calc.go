@@ -7,8 +7,10 @@ import (
 )
 
 var (
-	ErrDivisionByZero   = errors.New("division by zero")
-	ErrResultOutOfRange = errors.New("result out of range")
+	ErrDivisionByZero     = errors.New("division by zero")
+	ErrNegativeSquareRoot = errors.New("square root of a negative number")
+	ErrUndefinedResult    = errors.New("undefined result")
+	ErrResultOutOfRange   = errors.New("result out of range")
 )
 
 // Add returns a + b.
@@ -32,6 +34,31 @@ func Divide(a, b float64) (float64, error) {
 		return 0, ErrDivisionByZero
 	}
 	return finite(a / b)
+}
+
+// Power returns a ^ b. 0 ^ 0 is 1. Zero to a negative power is a division by
+// zero, because a ^ -b is 1 / a ^ b.
+func Power(a, b float64) (float64, error) {
+	if a == 0 && b < 0 {
+		return 0, ErrDivisionByZero
+	}
+	if a < 0 && b != math.Trunc(b) {
+		return 0, ErrUndefinedResult
+	}
+	return finite(math.Pow(a, b))
+}
+
+// Sqrt returns the square root of a.
+func Sqrt(a float64) (float64, error) {
+	if a < 0 {
+		return 0, ErrNegativeSquareRoot
+	}
+	return finite(math.Sqrt(a))
+}
+
+// Percentage returns a / 100.
+func Percentage(a float64) (float64, error) {
+	return finite(a / 100)
 }
 
 // finite keeps NaN and infinity from leaving the package as a result.

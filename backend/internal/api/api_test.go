@@ -43,6 +43,11 @@ func TestResults(t *testing.T) {
 		{"subtract", "/api/v1/subtract", `{"a":2,"b":3}`, `{"result":-1}`},
 		{"multiply", "/api/v1/multiply", `{"a":2,"b":3}`, `{"result":6}`},
 		{"divide", "/api/v1/divide", `{"a":6,"b":3}`, `{"result":2}`},
+		{"power", "/api/v1/power", `{"a":2,"b":3}`, `{"result":8}`},
+		{"power zero to zero", "/api/v1/power", `{"a":0,"b":0}`, `{"result":1}`},
+		{"sqrt", "/api/v1/sqrt", `{"a":9}`, `{"result":3}`},
+		{"sqrt of zero", "/api/v1/sqrt", `{"a":0}`, `{"result":0}`},
+		{"percentage", "/api/v1/percentage", `{"a":50}`, `{"result":0.5}`},
 		{"field order does not matter", "/api/v1/divide", `{"b":3,"a":6}`, `{"result":2}`},
 		{"zero is a value", "/api/v1/add", `{"a":0,"b":0}`, `{"result":0}`},
 		{"raw value is not rounded", "/api/v1/add", `{"a":0.1,"b":0.2}`, `{"result":0.30000000000000004}`},
@@ -90,6 +95,21 @@ func TestInvalidRequest(t *testing.T) {
 	}
 }
 
+func TestInvalidUnaryRequest(t *testing.T) {
+	tests := []struct{ name, body string }{
+		{"missing a", `{}`},
+		{"null a", `{"a":null}`},
+		{"second operand", `{"a":9,"b":3}`},
+		{"string field", `{"a":"9"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := send(http.MethodPost, "/api/v1/sqrt", tt.body)
+			checkError(t, rec, http.StatusBadRequest, "invalid_request")
+		})
+	}
+}
+
 func TestNotFound(t *testing.T) {
 	for _, path := range []string{"/api/", "/api/v1/modulo", "/api/v2/add", "/api/v1/add/"} {
 		t.Run(path, func(t *testing.T) {
@@ -100,9 +120,15 @@ func TestNotFound(t *testing.T) {
 }
 
 func TestMethodNotAllowed(t *testing.T) {
-	for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
-		t.Run(method, func(t *testing.T) {
-			rec := send(method, "/api/v1/add", `{"a":2,"b":3}`)
+	tests := []struct{ method, path string }{
+		{http.MethodGet, "/api/v1/add"},
+		{http.MethodPut, "/api/v1/add"},
+		{http.MethodDelete, "/api/v1/add"},
+		{http.MethodGet, "/api/v1/sqrt"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
+			rec := send(tt.method, tt.path, "")
 			checkError(t, rec, http.StatusMethodNotAllowed, "method_not_allowed")
 			if got := rec.Header().Get("Allow"); got != http.MethodPost {
 				t.Errorf("Allow = %q, want POST", got)
@@ -128,6 +154,10 @@ func TestMathErrors(t *testing.T) {
 	tests := []struct{ name, path, body, code string }{
 		{"divide by zero", "/api/v1/divide", `{"a":1,"b":0}`, "division_by_zero"},
 		{"overflow", "/api/v1/multiply", `{"a":1e308,"b":10}`, "result_out_of_range"},
+		{"zero to a negative power", "/api/v1/power", `{"a":0,"b":-1}`, "division_by_zero"},
+		{"power with no real answer", "/api/v1/power", `{"a":-8,"b":0.5}`, "undefined_result"},
+		{"power overflow", "/api/v1/power", `{"a":10,"b":400}`, "result_out_of_range"},
+		{"root of a negative", "/api/v1/sqrt", `{"a":-1}`, "negative_square_root"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
