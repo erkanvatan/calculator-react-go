@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2027-01-01T14:36:31+00:00",
+  "title": "Design System: Calculator",
+  "extensions": {
+    "motion": [
+      {
+        "name": "key-press",
+        "value": "120ms ease-out",
+        "purpose": "Key color on hover and release."
+      },
+      {
+        "name": "loading-delay",
+        "value": "200ms",
+        "purpose": "Wait before showing that the server is working."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "(max-width: 480px)"
+      },
+      {
+        "name": "wide",
+        "value": "(min-width: 481px) and (orientation: landscape)"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Number key",
+      "kind": "button",
+      "refersTo": "key",
+      "description": "Digits and the decimal point.",
+      "html": "<button class=\"ds-key\">7</button>",
+      "css": ".ds-key{width:85px;height:84px;border:1px solid transparent;border-radius:16px;background:#f1f4f9;color:#1b2130;font:500 30px/1 Figtree,system-ui,sans-serif;cursor:pointer;transition:background-color 120ms ease-out}.ds-key:hover{background:#e5eaf3}.ds-key:active{background:#d6ddeb}.ds-key:focus-visible{outline:3px solid #22336b;outline-offset:2px}"
+    },
+    {
+      "name": "Command key",
+      "kind": "button",
+      "refersTo": "key-command",
+      "description": "Operators, brackets, clear and backspace.",
+      "html": "<button class=\"ds-key-command\">×</button>",
+      "css": ".ds-key-command{width:85px;height:84px;border:1px solid transparent;border-radius:16px;background:#dfe5f3;color:#22336b;font:500 30px/1 Figtree,system-ui,sans-serif;cursor:pointer;transition:background-color 120ms ease-out}.ds-key-command:hover{background:#d0d9ed}.ds-key-command:active{background:#bfcbe5}.ds-key-command:focus-visible{outline:3px solid #22336b;outline-offset:2px}"
+    },
+    {
+      "name": "Equals key",
+      "kind": "button",
+      "refersTo": "key-equals",
+      "description": "The one filled navy key.",
+      "html": "<button class=\"ds-key-equals\">=</button>",
+      "css": ".ds-key-equals{width:85px;height:84px;border:1px solid transparent;border-radius:16px;background:#22336b;color:#ffffff;font:500 30px/1 Figtree,system-ui,sans-serif;cursor:pointer;transition:background-color 120ms ease-out}.ds-key-equals:hover{background:#2f4488}.ds-key-equals:active{background:#17244f}.ds-key-equals:focus-visible{outline:3px solid #22336b;outline-offset:2px}"
+    },
+    {
+      "name": "Expression",
+      "kind": "input",
+      "description": "Borderless, right-aligned field.",
+      "html": "<input class=\"ds-expression\" aria-label=\"Expression\" value=\"48×(1250+365)÷2\">",
+      "css": ".ds-expression{width:100%;border:0;outline:none;background:none;color:#4d566b;caret-color:#22336b;font:400 34px/1.4 Figtree,system-ui,sans-serif;text-align:right}"
+    }
+  ],
+  "narrative": {
+    "overview": "It looks like the calculator people already know. On a wide screen the answer is on the left and the keys are on the\nright, so the answer gets as much room as the keypad. The user asked for simple and familiar, not fancy.\n\nThe values live in `frontend/src/calculator/calculator.css`.",
+    "rules": [
+      {
+        "name": "The One Navy Rule",
+        "body": "Only the equals key is filled with navy. Elsewhere navy is for symbols, the cursor and focus.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do add new operation keys in the command style.",
+      "Do keep the keys and the text field at least 44px in both directions."
+    ],
+    "donts": [
+      "Don't add shadows, gradients, a second accent or decoration.",
+      "Don't let an answer or an error move the keys, except for an error too long to fit."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "c5ee210f7a09c7e5a234c681ed1a227c5e95ec433cf078b0e1f26bb7f325e36b"
+  }
+}

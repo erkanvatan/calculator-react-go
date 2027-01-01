@@ -17,6 +17,7 @@ afterEach(() => {
   cleanup()
   fetchMock.mockReset()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 const input = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Expression' })
@@ -117,6 +118,9 @@ describe('buttons', () => {
     // jsdom has no layout, so give it 20px per character and room for 5 of them.
     vi.spyOn(input(), 'clientWidth', 'get').mockReturnValue(100)
     vi.spyOn(input(), 'scrollWidth', 'get').mockImplementation(() => input().value.length * 20)
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      measureText: (text: string) => ({ width: text.length * 20 }),
+    } as CanvasRenderingContext2D)
     await user.type(input(), '1234567')
 
     await press('8')

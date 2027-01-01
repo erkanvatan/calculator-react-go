@@ -129,26 +129,29 @@ export function Calculator() {
   return (
     <main className="page">
       <form className="calculator" onSubmit={submit} onKeyDown={clearOnEscape} aria-busy={loading}>
-        <h1 className="title">Calculator</h1>
-        <label className="label" htmlFor="expression">
-          Expression
-        </label>
-        <input
-          ref={input}
-          id="expression"
-          className="expression"
-          value={text}
-          onChange={(event) => edit(event.target.value)}
-          readOnly={loading}
-          // The keypad is the phone keyboard.
-          inputMode="none"
-          autoComplete="off"
-          spellCheck={false}
-          autoFocus
-        />
-        <output className="outcome" htmlFor="expression">
-          <OutcomeText outcome={outcome} />
-        </output>
+        <div className="screen">
+          <h1 className="title">Calculator</h1>
+          <label className="visually-hidden" htmlFor="expression">
+            Expression
+          </label>
+          <input
+            ref={input}
+            id="expression"
+            className="expression"
+            placeholder="Type or tap a sum"
+            value={text}
+            onChange={(event) => edit(event.target.value)}
+            readOnly={loading}
+            // The keypad is the phone keyboard.
+            inputMode="none"
+            autoComplete="off"
+            spellCheck={false}
+            autoFocus
+          />
+          <output className="outcome" htmlFor="expression">
+            <OutcomeText outcome={outcome} />
+          </output>
+        </div>
         <div className="keypad" onMouseDown={keepFocusInInput}>
           {KEYS.map((key) => (
             <button
@@ -169,10 +172,14 @@ export function Calculator() {
   )
 }
 
-/** Browsers do this for real typing, but not for text that a script puts in. */
+/** Chrome does this for real typing, but not for text that a script puts in. */
 function scrollToCursor(field: HTMLInputElement) {
-  // Every character has the same width, so the cursor's share of the text is its share of the width.
-  const cursor = (field.selectionStart! / Math.max(1, field.value.length)) * field.scrollWidth
+  if (field.scrollWidth <= field.clientWidth) {
+    return
+  }
+  const canvas = document.createElement('canvas').getContext('2d')!
+  canvas.font = getComputedStyle(field).font
+  const cursor = canvas.measureText(field.value.slice(0, field.selectionStart!)).width
   field.scrollLeft = Math.min(cursor, Math.max(field.scrollLeft, cursor - field.clientWidth))
 }
 

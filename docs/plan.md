@@ -36,6 +36,10 @@ and it is merged to `main`.
   - Tests: buttons, keyboard, result, syntax error, API error, no double submit, rounding.
   - Done when: the four basic operations work in a real browser, at desktop width and at 320px.
 
+- [x] **Redesign the calculator screen.** `feat/calculator-redesign`
+  - A simpler, more familiar look. Behavior stays the same. `DESIGN.md` has the rules.
+  - Done when: it works in a real browser at desktop, tablet and phone sizes, down to 320px.
+
 - [ ] **5. Backend: power, square root, percentage.** `feat/backend-advanced-operations`
   - Tests: normal values, `0 ^ 0`, zero to a negative power, no real answer, overflow, root of a negative.
   - Done when: all three endpoints match the API table in `AGENTS.md`.

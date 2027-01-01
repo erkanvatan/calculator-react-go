@@ -1,0 +1,131 @@
+---
+name: Calculator
+description: A familiar calculator, laid out wide, with nothing on screen that does not help.
+colors:
+  page: "#e9edf5"
+  panel: "#ffffff"
+  ink: "#1b2130"
+  muted: "#4d566b"
+  hint: "#687187"
+  key: "#f1f4f9"
+  key-hover: "#e5eaf3"
+  key-active: "#d6ddeb"
+  command: "#dfe5f3"
+  command-hover: "#d0d9ed"
+  command-active: "#bfcbe5"
+  navy: "#22336b"
+  navy-hover: "#2f4488"
+  navy-active: "#17244f"
+  error: "#b3261e"
+typography:
+  answer:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "128px"
+    fontWeight: 500
+    lineHeight: 1.1
+    fontFeature: "tnum"
+  expression:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "34px"
+    fontWeight: 400
+    lineHeight: 1.4
+  key:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "30px"
+    fontWeight: 500
+    lineHeight: 1
+  title:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "22px"
+    fontWeight: 600
+    lineHeight: 1.2
+  message:
+    fontFamily: "Figtree, system-ui, sans-serif"
+    fontSize: "22px"
+    fontWeight: 500
+    lineHeight: 1.4
+rounded:
+  key: "16px"
+  panel: "28px"
+spacing:
+  gap: "12px"
+  inset: "32px"
+components:
+  key:
+    backgroundColor: "{colors.key}"
+    textColor: "{colors.ink}"
+    typography: "{typography.key}"
+    rounded: "{rounded.key}"
+  key-command:
+    backgroundColor: "{colors.command}"
+    textColor: "{colors.navy}"
+    typography: "{typography.key}"
+    rounded: "{rounded.key}"
+  key-equals:
+    backgroundColor: "{colors.navy}"
+    textColor: "{colors.panel}"
+    typography: "{typography.key}"
+    rounded: "{rounded.key}"
+---
+
+# Design System: Calculator
+
+## Overview
+
+It looks like the calculator people already know. On a wide screen the answer is on the left and the keys are on the
+right, so the answer gets as much room as the keypad. The user asked for simple and familiar, not fancy.
+
+The values live in `frontend/src/calculator/calculator.css`.
+
+## Colors
+
+Blue-grays, and one navy.
+
+- **Page** and **Panel:** the pale page and the one white panel on it.
+- **Ink:** the answer, the title and the number keys. **Muted:** the expression. **Hint:** the placeholder.
+- **Key** and **Command:** number keys are paler than the keys that do something.
+- **Error:** error text only.
+
+**The One Navy Rule.** Only the equals key is filled with navy. Elsewhere navy is for symbols, the cursor and focus.
+
+## Typography
+
+Figtree for everything, served from the app. The answer uses digits of equal width.
+
+The answer shrinks to fit its box and never wraps. Where space is short, sizes step down: answer 88px or 72px,
+expression 28px, message 18px.
+
+## Layout
+
+- **Wide** (over 480px, landscape): a panel up to 1040 by 600px. The keypad takes up to 440px.
+- **Tall:** a 440px panel, with the answer above the keys. Keys get shorter on short screens, from 84px down to 52px.
+- **Phone** (up to 480px): the panel fills the screen and the keys sit at the bottom.
+- Phones, either way up, use a gap of 8px and an inset of 16px.
+- The answer area keeps its height when empty, so nothing moves when an answer arrives.
+
+## Elevation & Depth
+
+Flat. No shadows. The panel stands out by color alone.
+
+## Shapes
+
+Rounded corners: 28px on the panel, 16px on keys. One hairline, in the command color, divides the answer from the keys.
+
+## Components
+
+- **Keys:** darker on hover, darker again on press. Focus is a 3px navy ring, 2px outside the key. While the server
+  works, keys fade to half after 200ms.
+- **Expression:** a plain text field, right-aligned, no border. Its label is there for screen readers only.
+- **Message:** errors and the loading text sit right under the expression.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** add new operation keys in the command style.
+- **Do** keep the keys and the text field at least 44px in both directions.
+
+### Don't:
+
+- **Don't** add shadows, gradients, a second accent or decoration.
+- **Don't** let an answer or an error move the keys, except for an error too long to fit.

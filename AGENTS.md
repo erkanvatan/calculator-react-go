@@ -4,6 +4,7 @@ A full-stack calculator. A React frontend reads the expression the user types an
 Goals: clean design, maintainable code, testable architecture.
 
 `docs/plan.md` has the build order and progress.
+`DESIGN.md` has the look of the calculator screen.
 
 ## Scope
 
