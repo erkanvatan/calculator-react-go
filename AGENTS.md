@@ -116,6 +116,7 @@ From loosest to tightest:
 - Keep the expression on screen after an error, so the user can fix it.
 - Round only the final answer, to 12 significant digits, only for display.
 - Buttons and keyboard both work. Enter submits. Escape clears.
+- A typed or pasted `*` shows as `×`, and `/` shows as `÷`, like the keys.
 - The input has a label. Results and errors are announced to screen readers.
 - Usable at 320px wide, with touch targets of at least 44px. The input does not open the phone keyboard.
 

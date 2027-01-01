@@ -167,6 +167,28 @@ describe('keyboard', () => {
     await vi.waitFor(() => expect(outcome()).toBe('0.3'))
   })
 
+  test('shows * and / as the symbols on the keys', async () => {
+    await user.keyboard('8*6/4')
+
+    expect(input().value).toBe('8×6÷4')
+  })
+
+  test('leaves the cursor after a symbol typed in the middle', async () => {
+    await user.keyboard('1234')
+    input().setSelectionRange(2, 2)
+
+    await user.keyboard('*5')
+
+    expect(input().value).toBe('12×534')
+    expect(input().selectionStart).toBe(4)
+  })
+
+  test('shows the same symbols in pasted text', async () => {
+    await user.paste('2*3/4')
+
+    expect(input().value).toBe('2×3÷4')
+  })
+
   test('Escape clears', async () => {
     await user.keyboard('2 +{Enter}')
     expect(outcome()).not.toBe('')
@@ -206,7 +228,7 @@ describe('errors', () => {
     await user.keyboard('1 / 0{Enter}')
 
     await vi.waitFor(() => expect(outcome()).toBe('Cannot divide by zero'))
-    expect(input().value).toBe('1 / 0')
+    expect(input().value).toBe('1 ÷ 0')
   })
 
   test('shows no partial answer', async () => {

@@ -1,6 +1,7 @@
 import {
   useRef,
   useState,
+  type ChangeEvent,
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
@@ -107,11 +108,28 @@ export function Calculator() {
   function replaceSelection(newText: string) {
     const field = input.current!
     const start = field.selectionStart!
-    const cursor = start + newText.length
+    editAtCursor(
+      text.slice(0, start) + newText + text.slice(field.selectionEnd!),
+      start + newText.length,
+    )
+  }
+
+  function editAtCursor(newText: string, cursor: number) {
+    const field = input.current!
     // React moves the cursor to the end when it changes the field, so wait for that, then move it.
-    flushSync(() => edit(text.slice(0, start) + newText + text.slice(field.selectionEnd!)))
+    flushSync(() => edit(newText))
     field.setSelectionRange(cursor, cursor)
     scrollToCursor(field)
+  }
+
+  /** Shows typed and pasted operators the way the keys do. */
+  function type({ target }: ChangeEvent<HTMLInputElement>) {
+    const newText = target.value.replaceAll('*', '×').replaceAll('/', '÷')
+    if (newText === target.value) {
+      edit(newText)
+    } else {
+      editAtCursor(newText, target.selectionStart!)
+    }
   }
 
   /** Lets people switch between tapping and typing. */
@@ -140,7 +158,7 @@ export function Calculator() {
             className="expression"
             placeholder="Type or tap a sum"
             value={text}
-            onChange={(event) => edit(event.target.value)}
+            onChange={type}
             readOnly={loading}
             // The keypad is the phone keyboard.
             inputMode="none"
