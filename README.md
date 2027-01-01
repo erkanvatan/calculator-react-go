@@ -22,6 +22,8 @@ raise to a power, take a square root and work with percentages.
 
 The keyboard and the keys on screen both work, also on a phone. The `?` button in the app lists the shortcuts.
 
+<img src="docs/demo.webp" width="800" alt="Demo of the calculator. 2 + 3 × 4 gives 14, and √(16) × 2^3 + 10% gives 35.2. On a slow connection, + 6 is typed while 12 × 12 is still being calculated, and the app carries on to 150. Then 8 ÷ 0 shows the error: Cannot divide by zero." />
+
 ## Quick start
 
 With [Docker](https://docs.docker.com/get-started/get-docker/):
@@ -53,6 +55,7 @@ You need:
 - [Node.js](https://nodejs.org/) 24.15 or newer, with npm
 - `make`
 - [golangci-lint](https://golangci-lint.run/docs/welcome/install/) 2, only for `make lint` and `make check`
+- [FFmpeg](https://ffmpeg.org/download.html) with WebP support, only for `make demo`
 
 ```bash
 make dev
@@ -80,6 +83,9 @@ Or run each side in its own terminal, from the root of the repo:
 | `make lint`   | runs `golangci-lint`, the frontend lint and type check |
 | `make check`  | runs lint, tests and build                             |
 | `make docker` | builds the image                                       |
+| `make demo`   | records the demo at the top of this page again         |
+
+The first `make demo` also downloads a browser, Chromium, to record with.
 
 The server reads two environment variables:
 
@@ -176,6 +182,7 @@ frontend/src/
   expression/        text -> tokens -> tree, pure functions
   api/               the only code that calls fetch
   calculator/        walks the tree, plus the React UI
+docs/demo/           records the demo in this README
 ```
 
 - [AGENTS.md](AGENTS.md): the full spec and the rules for the code

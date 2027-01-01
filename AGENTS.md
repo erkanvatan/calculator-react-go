@@ -33,6 +33,7 @@ frontend/src/
   expression/        text -> tokens -> tree, pure functions
   api/               the only code that calls fetch
   calculator/        walks the tree, plus the React UI
+docs/demo/           records the README demo, with its own npm packages
 Dockerfile
 Makefile
 ```

@@ -1,4 +1,4 @@
-.PHONY: dev dev-backend dev-frontend test lint check docker
+.PHONY: dev dev-backend dev-frontend test lint check docker demo
 
 # -j2 runs both at once, and Ctrl+C stops both.
 dev: frontend/node_modules
@@ -26,7 +26,19 @@ check: lint test
 docker:
 	docker build -t calculator-react-go .
 
+demo: frontend/node_modules docs/demo/node_modules
+	cd docs/demo && npx playwright install --only-shell chromium
+	cd frontend && npm run build
+	cd backend && go build -o ../docs/demo/dist/server ./cmd/server
+	node docs/demo/record.ts
+	ffmpeg -v error -y -i docs/demo/dist/demo.webm -vf fps=12 \
+		-c:v libwebp_anim -q:v 90 -loop 0 docs/demo.webp
+
 # npm does not always update the folder's own timestamp, so touch it.
 frontend/node_modules: frontend/package.json frontend/package-lock.json
 	cd frontend && npm ci
+	touch $@
+
+docs/demo/node_modules: docs/demo/package.json docs/demo/package-lock.json
+	cd docs/demo && npm ci
 	touch $@

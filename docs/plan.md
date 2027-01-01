@@ -114,9 +114,10 @@ and it is merged to `main`.
   - What it is, how to run it, how to test it, API examples, and the main design choices with their trade-offs.
   - Done when: every command in it has been run from a fresh clone and works.
 
-- [ ] **10. Demo.** `docs/demo`
+- [x] **10. Demo.** `docs/demo`
   - Run `/demo-gif` first. Record the real app in a browser with a Playwright script, then convert it with `ffmpeg`.
-  - Show a normal expression, one that uses the advanced operations, and an error. Keep it to 10-25 seconds.
+  - Show a normal expression, one that uses the advanced operations, keys that wait on a slow connection, and an error.
+    Keep it to 10-25 seconds.
   - Commit `docs/demo.webp` and the script in `docs/demo/`. Git ignores the raw video.
   - Put the demo near the top of the README, before the setup steps, with alt text that says what it shows.
   - Add `make demo`. It starts the app, records, converts and stops the app. Add its needs to the README.
